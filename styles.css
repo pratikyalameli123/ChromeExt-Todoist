@@ -2076,3 +2076,78 @@ textarea:focus-visible {
     color: var(--accent-fg);
     border-color: var(--accent);
 }
+
+.tags-pill-input {
+    width: 145px;
+}
+
+.tag-filter-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 12px;
+}
+
+.tag-filter-bar[hidden] {
+    display: none;
+}
+
+.tag-filter-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 25px;
+    padding: 0 9px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.74rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background var(--ease), color var(--ease), border-color var(--ease);
+}
+
+.tag-filter-pill:hover {
+    background: var(--surface-subtle);
+    color: var(--text);
+}
+
+.tag-filter-pill.is-active {
+    background: var(--accent-soft);
+    color: var(--accent);
+    border-color: var(--accent-ring);
+}
+
+.meta-badge-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    color: var(--text-muted);
+    cursor: pointer;
+}
+
+.meta-badge-tag:hover {
+    color: var(--text);
+    border-color: var(--border-strong);
+}
+
+.tag-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+
+.tag-color-0 { background: #3b82f6; }
+.tag-color-1 { background: #10b981; }
+.tag-color-2 { background: #f59e0b; }
+.tag-color-3 { background: #ef4444; }
+.tag-color-4 { background: #8b5cf6; }
+.tag-color-5 { background: #ec4899; }
+.tag-color-6 { background: #06b6d4; }
+.tag-color-7 { background: #84cc16; }

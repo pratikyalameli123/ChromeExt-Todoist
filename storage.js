@@ -5,7 +5,7 @@
    Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], settings: {} }
    ========================================================================== */
 
-const CURRENT_VERSION = 3;
+const CURRENT_VERSION = 4;
 const STORAGE_KEY = "minimalist_todo_data_v2";
 const LEGACY_STORAGE_KEY = "minimalist_todo_data_v1";
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -89,6 +89,20 @@ function sanitizeCompletedDates(rawMap) {
     return clean;
 }
 
+function sanitizeTags(rawTags) {
+    if (!Array.isArray(rawTags)) return [];
+    const seen = new Set();
+    const clean = [];
+    for (const item of rawTags) {
+        if (typeof item !== "string") continue;
+        const tag = item.trim().replace(/^#+/, "").toLowerCase();
+        if (!tag || seen.has(tag)) continue;
+        seen.add(tag);
+        clean.push(tag);
+    }
+    return clean;
+}
+
 function sanitizeTask(raw, fallbackDateKey = "") {
     if (!raw || typeof raw !== "object") return null;
     const title = typeof raw.title === "string" ? raw.title.trim() : "";
@@ -107,8 +121,9 @@ function sanitizeTask(raw, fallbackDateKey = "") {
         : "";
     const repeat = sanitizeRepeat(raw.repeat);
     const completedDates = sanitizeCompletedDates(raw.completedDates);
+    const tags = sanitizeTags(raw.tags);
 
-    // Preserve unknown extra fields (e.g., tags)
+    // Preserve unknown extra fields
     return {
         ...raw,
         id: typeof raw.id === "string" && raw.id ? raw.id : `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -119,6 +134,7 @@ function sanitizeTask(raw, fallbackDateKey = "") {
         time: rawTime,
         repeat,
         completedDates,
+        tags,
         fromDate: rawFrom,
         toDate: normalizedTo,
         rangeGroupId: typeof raw.rangeGroupId === "string" ? raw.rangeGroupId : "",

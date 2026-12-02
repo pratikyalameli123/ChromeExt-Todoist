@@ -175,6 +175,8 @@
                 </div>
 
                 <!-- Quick-Add Task Composer -->
+                <div id="tag-filter-bar" class="tag-filter-bar" aria-label="Filter by tag" hidden></div>
+
                 <form id="composer-form" class="composer-card" hidden>
                     <input id="composer-title" class="composer-title-input" type="text"
                         placeholder='Task title — try "Design sprint tomorrow to friday !high"' autocomplete="off"
@@ -222,6 +224,8 @@
                                 <label class="repeat-day-chip"><input type="checkbox" value="5"><span>F</span></label>
                                 <label class="repeat-day-chip"><input type="checkbox" value="6"><span>S</span></label>
                             </div>
+                            <input id="composer-tags" class="field-pill tags-pill-input" type="text"
+                                placeholder="Tags (e.g. work, home)" aria-label="Tags">
                             <button id="toggle-notes-btn" class="btn-ghost" type="button">+ Note</button>
                         </div>
 

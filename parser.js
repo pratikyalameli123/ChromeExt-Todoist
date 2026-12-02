@@ -73,7 +73,16 @@ export function parseQuickAdd(rawText, fallbackFromKey, fallbackToKey = fallback
     let parsedPriority = null;
     let parsedTime = "";
     let parsedRepeat = null;
+    const parsedTags = [];
     let hasParsedMeta = false;
+
+    // Hashtag tokens (#work, #errands)
+    text = text.replace(/(?:^|\s)#([a-z0-9_-]{1,24})(?=\s|$)/gi, (_, tag) => {
+        const clean = tag.toLowerCase();
+        if (!parsedTags.includes(clean)) parsedTags.push(clean);
+        hasParsedMeta = true;
+        return " ";
+    });
 
     // Repeat token ("every day", "daily", "every weekday", "weekdays", "every week", "weekly", "every month", "monthly")
     text = text.replace(
@@ -209,6 +218,7 @@ export function parseQuickAdd(rawText, fallbackFromKey, fallbackToKey = fallback
         priority: parsedPriority,
         time: parsedTime,
         repeat: parsedRepeat,
+        tags: parsedTags,
         hasParsedMeta
     };
 }

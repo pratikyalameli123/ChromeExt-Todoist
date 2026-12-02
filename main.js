@@ -24,6 +24,7 @@ const state = {
     viewYear: initialDateObj.getFullYear(),
     viewMonth: initialDateObj.getMonth(),
     filter: "all",
+    activeTag: "",
     searchQuery: "",
     editingTaskId: null,
     editingTaskDate: null,
@@ -68,6 +69,7 @@ const dom = {
     progressLabel: document.getElementById("progress-label"),
 
     filterGroup: document.getElementById("filter-group"),
+    tagFilterBar: document.getElementById("tag-filter-bar"),
     countAll: document.getElementById("count-all"),
     countActive: document.getElementById("count-active"),
     countCompleted: document.getElementById("count-completed"),
@@ -83,6 +85,7 @@ const dom = {
     composerTime: document.getElementById("composer-time"),
     composerRepeat: document.getElementById("composer-repeat"),
     composerRepeatDays: document.getElementById("composer-repeat-days"),
+    composerTags: document.getElementById("composer-tags"),
     toggleNotesBtn: document.getElementById("toggle-notes-btn"),
     cancelComposerBtn: document.getElementById("cancel-composer-btn"),
 

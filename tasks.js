@@ -55,6 +55,27 @@ export function formatRepeatLabel(repeat) {
     return "";
 }
 
+export function getTagColorIndex(tag) {
+    let hash = 0;
+    for (let i = 0; i < tag.length; i++) {
+        hash = ((hash << 5) - hash + tag.charCodeAt(i)) | 0;
+    }
+    return Math.abs(hash) % 8;
+}
+
+export function parseTagInput(raw) {
+    if (!raw || typeof raw !== "string") return [];
+    const seen = new Set();
+    const tags = [];
+    for (const part of raw.split(/[\s,]+/)) {
+        const clean = part.trim().replace(/^#+/, "").toLowerCase();
+        if (!clean || seen.has(clean)) continue;
+        seen.add(clean);
+        tags.push(clean);
+    }
+    return tags;
+}
+
 export function createTasksModule(ctx) {
     const { state, dom } = ctx;
 
@@ -141,6 +162,7 @@ export function createTasksModule(ctx) {
             time: payload.time || "",
             repeat,
             completedDates: payload.completedDates && typeof payload.completedDates === "object" ? { ...payload.completedDates } : {},
+            tags: Array.isArray(payload.tags) ? [...payload.tags] : [],
             fromDate,
             toDate: repeat.type !== "none" ? fromDate : toDate,
             rangeGroupId: repeat.type !== "none" ? "" : (payload.rangeGroupId || ""),
@@ -281,6 +303,7 @@ export function createTasksModule(ctx) {
                 cb.checked = false;
             }
         }
+        if (dom.composerTags) dom.composerTags.value = "";
         dom.composerNotes.value = "";
         dom.composerNotes.hidden = true;
         dom.toggleNotesBtn.textContent = "+ Note";
@@ -319,6 +342,9 @@ export function createTasksModule(ctx) {
         }
         if (parsed.repeat && parsed.repeat.type !== "none") {
             chips.push(`Repeat: ${formatRepeatLabel(parsed.repeat)}`);
+        }
+        if (parsed.tags && parsed.tags.length > 0) {
+            chips.push(`Tags: ${parsed.tags.map((t) => `#${t}`).join(" ")}`);
         }
         if (parsed.priority) {
             chips.push(`Priority: ${parsed.priority[0].toUpperCase() + parsed.priority.slice(1)}`);
@@ -469,6 +495,7 @@ export function createTasksModule(ctx) {
                     <option value="monthly"${task.repeat && task.repeat.type === "monthly" ? " selected" : ""}>Monthly</option>
                     <option value="custom"${task.repeat && task.repeat.type === "custom" ? " selected" : ""}>Custom days</option>
                   </select>
+                  <input class="field-pill tags-pill-input" name="tags" type="text" placeholder="Tags (work, home)" value="${escapeHtml(Array.isArray(task.tags) ? task.tags.join(", ") : "")}" aria-label="Tags">
                 </div>
                 <div class="composer-actions">
                   <button class="btn-ghost" type="button" data-action="cancel-edit">Cancel</button>
@@ -509,6 +536,14 @@ export function createTasksModule(ctx) {
             badges.push(
                 `<span class="meta-badge" title="Scheduled date range">${formatShortDate(task.fromDate)} &rarr; ${formatShortDate(task.toDate)}</span>`
             );
+        }
+        if (Array.isArray(task.tags)) {
+            for (const tag of task.tags) {
+                const colorIdx = getTagColorIndex(tag);
+                badges.push(
+                    `<button type="button" class="meta-badge meta-badge-tag" data-action="filter-tag" data-tag="${escapeHtml(tag)}" title="Filter by #${escapeHtml(tag)}"><span class="tag-dot tag-color-${colorIdx}"></span>${escapeHtml(tag)}</button>`
+                );
+            }
         }
 
         const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
@@ -622,7 +657,59 @@ export function createTasksModule(ctx) {
         return li;
     }
 
+    function getAllTags() {
+        const tagSet = new Set();
+        for (const dKey of getAllDateKeys()) {
+            for (const task of getStoredTasksForDate(dKey)) {
+                if (Array.isArray(task.tags)) {
+                    for (const tag of task.tags) {
+                        if (tag) tagSet.add(tag);
+                    }
+                }
+            }
+        }
+        return [...tagSet].sort();
+    }
+
+    function renderTagFilterBar() {
+        if (!dom.tagFilterBar) return;
+        const allTags = getAllTags();
+        if (state.activeTag && !allTags.includes(state.activeTag)) {
+            state.activeTag = "";
+        }
+        if (allTags.length === 0) {
+            dom.tagFilterBar.hidden = true;
+            dom.tagFilterBar.replaceChildren();
+            return;
+        }
+        dom.tagFilterBar.hidden = false;
+        const frag = document.createDocumentFragment();
+
+        const allBtn = document.createElement("button");
+        allBtn.type = "button";
+        allBtn.className = `tag-filter-pill${!state.activeTag ? " is-active" : ""}`;
+        allBtn.dataset.tag = "";
+        allBtn.textContent = "All tags";
+        frag.appendChild(allBtn);
+
+        for (const tag of allTags) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `tag-filter-pill${state.activeTag === tag ? " is-active" : ""}`;
+            btn.dataset.tag = tag;
+            btn.innerHTML = `<span class="tag-dot tag-color-${getTagColorIndex(tag)}"></span><span>${escapeHtml(tag)}</span>`;
+            frag.appendChild(btn);
+        }
+
+        dom.tagFilterBar.replaceChildren(frag);
+    }
+
     function matchesCurrentFilter(task) {
+        if (state.activeTag) {
+            if (!Array.isArray(task.tags) || !task.tags.includes(state.activeTag)) {
+                return false;
+            }
+        }
         if (state.filter === "active") return !task.done;
         if (state.filter === "completed") return task.done;
         return true;
@@ -656,6 +743,7 @@ export function createTasksModule(ctx) {
 
     function renderTaskList() {
         updateHeaderAndProgress();
+        renderTagFilterBar();
         const query = state.searchQuery.trim().toLowerCase();
         const isSearching = query.length > 0;
         const frag = document.createDocumentFragment();
@@ -676,7 +764,10 @@ export function createTasksModule(ctx) {
                     const subMatch =
                         Array.isArray(task.subtasks) &&
                         task.subtasks.some((st) => st.title.toLowerCase().includes(query));
-                    if (titleMatch || notesMatch || subMatch) {
+                    const tagMatch =
+                        Array.isArray(task.tags) &&
+                        task.tags.some((tg) => tg.toLowerCase().includes(query));
+                    if (titleMatch || notesMatch || subMatch || tagMatch) {
                         const displayTask = isRepeatingTask(task)
                             ? { ...task, done: Boolean(task.completedDates && task.completedDates[state.selectedDate]) }
                             : task;
@@ -746,6 +837,16 @@ export function createTasksModule(ctx) {
             }
             renderTaskList();
         });
+
+        if (dom.tagFilterBar) {
+            dom.tagFilterBar.addEventListener("click", (e) => {
+                const pill = e.target.closest(".tag-filter-pill");
+                if (!pill) return;
+                const tag = pill.dataset.tag || "";
+                state.activeTag = state.activeTag === tag ? "" : tag;
+                renderTaskList();
+            });
+        }
 
         dom.openComposerBtn.addEventListener("click", () => {
             if (dom.composerForm.hidden) {
@@ -822,6 +923,8 @@ export function createTasksModule(ctx) {
             const targetTo = parsed.toDate >= targetFrom ? parsed.toDate : targetFrom;
             const finalPriority = parsed.priority || dom.composerPriority.value;
             const finalTime = parsed.time || (dom.composerTime ? dom.composerTime.value : "");
+            const inputTags = dom.composerTags ? parseTagInput(dom.composerTags.value) : [];
+            const finalTags = [...new Set([...(parsed.tags || []), ...inputTags])];
             const notes = dom.composerNotes.value.trim();
 
             let finalRepeat = parsed.repeat;
@@ -842,6 +945,7 @@ export function createTasksModule(ctx) {
                 priority: finalPriority,
                 time: finalTime,
                 repeat: finalRepeat || { type: "none", days: [] },
+                tags: finalTags,
                 notes
             });
 
@@ -883,6 +987,13 @@ export function createTasksModule(ctx) {
                 dom.searchClear.classList.remove("is-visible");
                 state.searchQuery = "";
                 ctx.selectDate(dateKey);
+                return;
+            }
+
+            if (action === "filter-tag") {
+                const tag = actionBtn.dataset.tag || "";
+                state.activeTag = state.activeTag === tag ? "" : tag;
+                renderTaskList();
                 return;
             }
 
@@ -1070,6 +1181,7 @@ export function createTasksModule(ctx) {
             const { list: oldList, idx, task: originalTask, originDate } = loc;
             const newPriority = form.elements.priority.value;
             const newTime = form.elements.time ? form.elements.time.value : (originalTask.time || "");
+            const newTags = form.elements.tags ? parseTagInput(form.elements.tags.value) : (originalTask.tags || []);
             const newNotes = form.elements.notes.value.trim();
 
             const repeatType = form.elements.repeatType ? form.elements.repeatType.value : "none";
@@ -1106,6 +1218,7 @@ export function createTasksModule(ctx) {
                     time: newTime,
                     repeat: nextRepeat,
                     completedDates: originalTask.completedDates || {},
+                    tags: newTags,
                     fromDate: newFrom,
                     toDate: newFrom,
                     rangeGroupId: "",
@@ -1134,6 +1247,7 @@ export function createTasksModule(ctx) {
                     priority: newPriority,
                     time: newTime,
                     repeat: { type: "none", days: [] },
+                    tags: newTags,
                     fromDate: newFrom,
                     toDate: newTo,
                     rangeGroupId: nextGroupId,
@@ -1201,6 +1315,16 @@ export function createTasksModule(ctx) {
             ctx.scheduleSave();
             renderTaskList();
         });
+
+        if (dom.tagFilterBar) {
+            dom.tagFilterBar.addEventListener("click", (e) => {
+                const pill = e.target.closest(".tag-filter-pill");
+                if (!pill) return;
+                const tag = pill.dataset.tag || "";
+                state.activeTag = state.activeTag === tag ? "" : tag;
+                renderTaskList();
+            });
+        }
 
         dom.taskList.addEventListener("dragend", () => {
             state.draggedTaskId = null;
