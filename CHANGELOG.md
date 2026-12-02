@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- **Drag Task to Calendar Date**: Drag any task onto a Today/future calendar day cell to move it to that date with Undo support.
 - **Task Duplication & Copy to Date**: Added one-click task duplication and a "Copy to date" modal on task rows.
 - **Quick Links Row (v7)**: Added an editable favorite sites bar below the header with safe URL validation (`storage.js` v7 migration).
 - **Settings Panel (v6)**: Added a settings modal for accent color presets (zero-flash cached), week start day (Sun/Mon), 12/24-hour clock format, default task priority, and Pomodoro focus/break durations (`storage.js` v6 migration).

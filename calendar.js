@@ -245,6 +245,38 @@ export function createCalendarModule(ctx) {
             ctx.selectDate(btn.dataset.date);
         });
 
+        dom.calGrid.addEventListener("dragover", (e) => {
+            if (!state.draggedTaskId) return;
+            const btn = e.target.closest(".cal-day");
+            for (const el of dom.calGrid.querySelectorAll(".is-drop-target")) {
+                el.classList.remove("is-drop-target");
+            }
+            if (!btn || !btn.dataset.date || btn.dataset.date < getTodayKey()) return;
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+            btn.classList.add("is-drop-target");
+        });
+
+        dom.calGrid.addEventListener("dragleave", (e) => {
+            const btn = e.target.closest(".cal-day");
+            if (btn) btn.classList.remove("is-drop-target");
+        });
+
+        dom.calGrid.addEventListener("drop", (e) => {
+            if (!state.draggedTaskId) return;
+            e.preventDefault();
+            const btn = e.target.closest(".cal-day");
+            for (const el of dom.calGrid.querySelectorAll(".is-drop-target")) {
+                el.classList.remove("is-drop-target");
+            }
+            const taskId = state.draggedTaskId;
+            const sourceDate = state.draggedTaskDate || state.selectedDate;
+            state.draggedTaskId = null;
+            state.draggedTaskDate = null;
+            if (!btn || !btn.dataset.date) return;
+            ctx.moveTaskToDate(taskId, sourceDate, btn.dataset.date);
+        });
+
         dom.calPrevBtn.addEventListener("click", () => {
             if (state.calView === "week") {
                 ctx.selectDate(addDays(state.selectedDate, -7));

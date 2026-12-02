@@ -1491,6 +1491,7 @@ export function createTasksModule(ctx) {
                 return;
             }
             state.draggedTaskId = li.dataset.id;
+            state.draggedTaskDate = li.dataset.date;
             li.classList.add("is-dragging");
             if (e.dataTransfer) {
                 e.dataTransfer.effectAllowed = "move";
@@ -1546,8 +1547,12 @@ export function createTasksModule(ctx) {
 
         dom.taskList.addEventListener("dragend", () => {
             state.draggedTaskId = null;
+            state.draggedTaskDate = null;
             for (const el of dom.taskList.querySelectorAll(".is-dragging, .is-drag-over")) {
                 el.classList.remove("is-dragging", "is-drag-over");
+            }
+            for (const el of dom.calGrid.querySelectorAll(".is-drop-target")) {
+                el.classList.remove("is-drop-target");
             }
         });
 
@@ -1647,6 +1652,54 @@ export function createTasksModule(ctx) {
         }
     }
 
+    function moveTaskToDate(taskId, sourceDate, targetDate) {
+        const todayKey = getTodayKey();
+        if (!targetDate || targetDate < todayKey) {
+            ctx.showToast("Cannot move tasks to past dates.");
+            return false;
+        }
+        const loc = findTaskSource(taskId, sourceDate);
+        if (!loc) return false;
+        const { list, idx, task: sourceTask, originDate } = loc;
+        if (targetDate === originDate) return false;
+
+        const [moved] = list.splice(idx, 1);
+        setTasksForDate(originDate, list);
+        const movedCopy = {
+            ...moved,
+            fromDate: targetDate,
+            toDate: targetDate,
+            rangeGroupId: ""
+        };
+        setTasksForDate(targetDate, [...getStoredTasksForDate(targetDate), movedCopy]);
+        ctx.scheduleSave();
+        renderTaskList();
+
+        const wasRepeating = isRepeatingTask(moved);
+        if (wasRepeating) {
+            ctx.renderCalendar();
+        } else {
+            ctx.updateCalendarDayIndicator(originDate);
+            ctx.updateCalendarDayIndicator(targetDate);
+        }
+
+        ctx.showToast(`Moved "${moved.title}" to ${formatShortDate(targetDate)}.`, () => {
+            setTasksForDate(targetDate, getStoredTasksForDate(targetDate).filter((t) => t.id !== movedCopy.id));
+            const restored = [...getStoredTasksForDate(originDate)];
+            restored.splice(Math.min(idx, restored.length), 0, moved);
+            setTasksForDate(originDate, restored);
+            ctx.scheduleSave();
+            renderTaskList();
+            if (wasRepeating) ctx.renderCalendar();
+            else {
+                ctx.updateCalendarDayIndicator(originDate);
+                ctx.updateCalendarDayIndicator(targetDate);
+            }
+            ctx.dismissToast();
+        });
+        return true;
+    }
+
     function incrementTaskPomo(taskId, originDate) {
         const loc = findTaskSource(taskId, originDate);
         if (!loc) return;
@@ -1665,6 +1718,7 @@ export function createTasksModule(ctx) {
         calculateCompletionStreak,
         calculateBestStreak,
         incrementTaskPomo,
+        moveTaskToDate,
         openComposer,
         closeComposer,
         updateHeaderAndProgress,
