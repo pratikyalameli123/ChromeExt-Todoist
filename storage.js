@@ -5,7 +5,7 @@
    Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], settings: {} }
    ========================================================================== */
 
-const CURRENT_VERSION = 4;
+const CURRENT_VERSION = 5;
 const STORAGE_KEY = "minimalist_todo_data_v2";
 const LEGACY_STORAGE_KEY = "minimalist_todo_data_v1";
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -44,7 +44,18 @@ function createEmptyDataset() {
         tasks: {},
         plans: [],
         templates: [],
-        settings: {}
+        settings: sanitizeSettings({})
+    };
+}
+
+function sanitizeSettings(raw) {
+    const s = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const work = Number(s.pomoWorkMinutes);
+    const brk = Number(s.pomoBreakMinutes);
+    return {
+        ...s,
+        pomoWorkMinutes: Number.isFinite(work) && work >= 1 && work <= 120 ? Math.floor(work) : 25,
+        pomoBreakMinutes: Number.isFinite(brk) && brk >= 1 && brk <= 60 ? Math.floor(brk) : 5
     };
 }
 
@@ -135,6 +146,7 @@ function sanitizeTask(raw, fallbackDateKey = "") {
         repeat,
         completedDates,
         tags,
+        pomoCount: Number.isFinite(Number(raw.pomoCount)) && Number(raw.pomoCount) > 0 ? Math.floor(Number(raw.pomoCount)) : 0,
         fromDate: rawFrom,
         toDate: normalizedTo,
         rangeGroupId: typeof raw.rangeGroupId === "string" ? raw.rangeGroupId : "",
@@ -242,11 +254,9 @@ function migrate(raw) {
             tasks: sanitizeTasksMap(raw.tasks),
             plans: Array.isArray(raw.plans) ? raw.plans.map(sanitizePlan).filter(Boolean) : [],
             templates: Array.isArray(raw.templates) ? raw.templates.map(sanitizeTemplate).filter(Boolean) : [],
-            settings: raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)
-                ? { ...raw.settings }
-                : {}
+            settings: sanitizeSettings(raw.settings)
         };
-        // v1 -> v2 -> v3: normalize task time, repeat rules, and per-date completions
+        // Migrate earlier schema versions to CURRENT_VERSION
         if (working.version < CURRENT_VERSION) {
             working.version = CURRENT_VERSION;
         }

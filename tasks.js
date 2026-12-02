@@ -598,6 +598,11 @@ export function createTasksModule(ctx) {
                 );
             }
         }
+        if (task.pomoCount > 0) {
+            badges.push(
+                `<span class="meta-badge meta-badge-pomo" title="Completed focus sessions">${task.pomoCount}&times; focus</span>`
+            );
+        }
 
         const subtasks = Array.isArray(task.subtasks) ? task.subtasks : [];
         const isSubtasksOpen = subtasks.length > 0 || state.expandedSubtasks.has(task.id);
@@ -676,6 +681,12 @@ export function createTasksModule(ctx) {
             ${subtasksHtml}
           </div>
           <div class="task-actions">
+            ${!task.done ? `
+            <button class="row-action-btn" type="button" data-action="start-pomo" aria-label="Start focus timer" title="Start focus timer">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="6 4 20 12 6 20 6 4"></polygon>
+              </svg>
+            </button>` : ""}
             <button class="row-action-btn${task.focused ? " is-pinned" : ""}" type="button" data-action="toggle-focus" aria-label="${task.focused ? "Unpin from Top 3 Focus" : "Pin to Top 3 Focus"}" title="${task.focused ? "Unpin Focus" : "Pin to Top 3 Focus"}">
               <svg width="13" height="13" viewBox="0 0 24 24" fill="${task.focused ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
@@ -1095,6 +1106,13 @@ export function createTasksModule(ctx) {
             const loc = findTaskSource(taskId, dateKey);
             if (!loc) return;
             const { list, idx, task: sourceTask, originDate } = loc;
+
+            if (action === "start-pomo") {
+                if (typeof ctx.startPomodoro === "function") {
+                    ctx.startPomodoro(sourceTask, originDate);
+                }
+                return;
+            }
 
             if (action === "toggle") {
                 let nextDone;
@@ -1524,6 +1542,14 @@ export function createTasksModule(ctx) {
         });
     }
 
+    function incrementTaskPomo(taskId, originDate) {
+        const loc = findTaskSource(taskId, originDate);
+        if (!loc) return;
+        loc.task.pomoCount = (Number(loc.task.pomoCount) || 0) + 1;
+        ctx.scheduleSave();
+        renderTaskList();
+    }
+
     return {
         getAllDateKeys,
         getTasksForDate,
@@ -1533,6 +1559,7 @@ export function createTasksModule(ctx) {
         rolloverUnfinishedPastTasks,
         calculateCompletionStreak,
         calculateBestStreak,
+        incrementTaskPomo,
         openComposer,
         closeComposer,
         updateHeaderAndProgress,
