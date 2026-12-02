@@ -78,6 +78,32 @@ export function parseTagInput(raw) {
 
 const PRIO_RANK = { high: 0, medium: 1, low: 2 };
 
+export function matchesSearchFilters(task, dateKey, query, filters = {}) {
+    const q = (query || "").trim().toLowerCase();
+    if (q) {
+        const titleMatch = task.title.toLowerCase().includes(q);
+        const notesMatch = task.notes && task.notes.toLowerCase().includes(q);
+        const subMatch =
+            Array.isArray(task.subtasks) &&
+            task.subtasks.some((st) => st.title.toLowerCase().includes(q));
+        const tagMatch =
+            Array.isArray(task.tags) &&
+            task.tags.some((tg) => tg.toLowerCase().includes(q));
+        if (!titleMatch && !notesMatch && !subMatch && !tagMatch) return false;
+    }
+    if (filters.tag) {
+        if (!Array.isArray(task.tags) || !task.tags.includes(filters.tag)) return false;
+    }
+    if (filters.priority && task.priority !== filters.priority) {
+        return false;
+    }
+    if (filters.status === "active" && task.done) return false;
+    if (filters.status === "completed" && !task.done) return false;
+    if (filters.from && dateKey < filters.from) return false;
+    if (filters.to && dateKey > filters.to) return false;
+    return true;
+}
+
 export function sortTasks(tasksArray, sortBy = "time") {
     if (sortBy === "manual") return [...tasksArray];
     return tasksArray
@@ -919,12 +945,33 @@ export function createTasksModule(ctx) {
         dom.countCompleted.textContent = String(completed);
     }
 
+    function renderSearchFiltersBar(isSearching) {
+        if (!dom.searchFiltersBar) return;
+        dom.searchFiltersBar.hidden = !isSearching;
+        if (!isSearching) return;
+
+        if (dom.searchFilterTag) {
+            const currentVal = state.searchFilters.tag || "";
+            const tags = getAllTags();
+            const opts = ['<option value="">All tags</option>'];
+            for (const tg of tags) {
+                opts.push(`<option value="${escapeHtml(tg)}"${tg === currentVal ? " selected" : ""}>#${escapeHtml(tg)}</option>`);
+            }
+            dom.searchFilterTag.innerHTML = opts.join("");
+        }
+        if (dom.searchFilterPriority) dom.searchFilterPriority.value = state.searchFilters.priority || "";
+        if (dom.searchFilterStatus) dom.searchFilterStatus.value = state.filter || "all";
+        if (dom.searchFilterFrom) dom.searchFilterFrom.value = state.searchFilters.from || "";
+        if (dom.searchFilterTo) dom.searchFilterTo.value = state.searchFilters.to || "";
+    }
+
     function renderTaskList() {
         updateHeaderAndProgress();
         renderTagFilterBar();
         const sortBy = (state.data.settings && state.data.settings.sortBy) || "time";
         const query = state.searchQuery.trim().toLowerCase();
         const isSearching = query.length > 0;
+        renderSearchFiltersBar(isSearching);
         const frag = document.createDocumentFragment();
         let renderedCount = 0;
 
@@ -938,19 +985,12 @@ export function createTasksModule(ctx) {
                         if (seenRepeatIds.has(task.id)) continue;
                         seenRepeatIds.add(task.id);
                     }
-                    const titleMatch = task.title.toLowerCase().includes(query);
-                    const notesMatch = task.notes && task.notes.toLowerCase().includes(query);
-                    const subMatch =
-                        Array.isArray(task.subtasks) &&
-                        task.subtasks.some((st) => st.title.toLowerCase().includes(query));
-                    const tagMatch =
-                        Array.isArray(task.tags) &&
-                        task.tags.some((tg) => tg.toLowerCase().includes(query));
-                    if (titleMatch || notesMatch || subMatch || tagMatch) {
-                        const displayTask = isRepeatingTask(task)
-                            ? { ...task, done: Boolean(task.completedDates && task.completedDates[state.selectedDate]) }
-                            : task;
-                        matchingAll.push({ task: displayTask, dateKey: isRepeatingTask(task) ? (task.fromDate || dateKey) : dateKey });
+                    const effectiveDate = isRepeatingTask(task) ? (task.fromDate || dateKey) : dateKey;
+                    const displayTask = isRepeatingTask(task)
+                        ? { ...task, done: Boolean(task.completedDates && task.completedDates[state.selectedDate]) }
+                        : task;
+                    if (matchesSearchFilters(displayTask, effectiveDate, query, state.searchFilters)) {
+                        matchingAll.push({ task: displayTask, dateKey: effectiveDate });
                     }
                 }
             }
@@ -1016,6 +1056,54 @@ export function createTasksModule(ctx) {
             }
             renderTaskList();
         });
+
+        if (dom.searchFilterTag) {
+            dom.searchFilterTag.addEventListener("change", () => {
+                state.searchFilters.tag = dom.searchFilterTag.value;
+                renderTaskList();
+            });
+        }
+        if (dom.searchFilterPriority) {
+            dom.searchFilterPriority.addEventListener("change", () => {
+                state.searchFilters.priority = dom.searchFilterPriority.value;
+                renderTaskList();
+            });
+        }
+        if (dom.searchFilterStatus) {
+            dom.searchFilterStatus.addEventListener("change", () => {
+                state.filter = dom.searchFilterStatus.value;
+                for (const tab of dom.filterGroup.querySelectorAll(".filter-btn")) {
+                    const active = tab.dataset.filter === state.filter;
+                    tab.classList.toggle("is-active", active);
+                    tab.setAttribute("aria-selected", active ? "true" : "false");
+                }
+                renderTaskList();
+            });
+        }
+        if (dom.searchFilterFrom) {
+            dom.searchFilterFrom.addEventListener("change", () => {
+                state.searchFilters.from = dom.searchFilterFrom.value;
+                renderTaskList();
+            });
+        }
+        if (dom.searchFilterTo) {
+            dom.searchFilterTo.addEventListener("change", () => {
+                state.searchFilters.to = dom.searchFilterTo.value;
+                renderTaskList();
+            });
+        }
+        if (dom.searchFilterReset) {
+            dom.searchFilterReset.addEventListener("click", () => {
+                state.searchFilters = { tag: "", priority: "", from: "", to: "" };
+                state.filter = "all";
+                for (const tab of dom.filterGroup.querySelectorAll(".filter-btn")) {
+                    const active = tab.dataset.filter === "all";
+                    tab.classList.toggle("is-active", active);
+                    tab.setAttribute("aria-selected", active ? "true" : "false");
+                }
+                renderTaskList();
+            });
+        }
 
         if (dom.tagFilterBar) {
             dom.tagFilterBar.addEventListener("click", (e) => {

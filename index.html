@@ -247,6 +247,35 @@
                 <!-- Quick-Add Task Composer -->
                 <div id="tag-filter-bar" class="tag-filter-bar" aria-label="Filter by tag" hidden></div>
 
+                <div id="search-filters-bar" class="search-filters-bar" aria-label="Search filters" hidden>
+                    <select id="search-filter-tag" class="field-pill" aria-label="Filter search by tag">
+                        <option value="">All tags</option>
+                    </select>
+                    <select id="search-filter-priority" class="field-pill" aria-label="Filter search by priority">
+                        <option value="">All priorities</option>
+                        <option value="high">High</option>
+                        <option value="medium">Medium</option>
+                        <option value="low">Low</option>
+                    </select>
+                    <select id="search-filter-status" class="field-pill" aria-label="Filter search by status">
+                        <option value="all">All status</option>
+                        <option value="active">Active</option>
+                        <option value="completed">Completed</option>
+                    </select>
+                    <div class="date-range-group">
+                        <label class="date-pill-label">
+                            <span>From</span>
+                            <input id="search-filter-from" class="date-pill-input" type="date" aria-label="Search from date">
+                        </label>
+                        <span class="date-range-sep" aria-hidden="true">&rarr;</span>
+                        <label class="date-pill-label">
+                            <span>To</span>
+                            <input id="search-filter-to" class="date-pill-input" type="date" aria-label="Search to date">
+                        </label>
+                    </div>
+                    <button id="search-filter-reset" class="btn-ghost btn-ghost-xs" type="button">Reset</button>
+                </div>
+
                 <form id="composer-form" class="composer-card" hidden>
                     <input id="composer-title" class="composer-title-input" type="text"
                         placeholder='Task title — try "Design sprint tomorrow to friday !high"' autocomplete="off"

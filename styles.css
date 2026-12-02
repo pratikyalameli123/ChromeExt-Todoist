@@ -2791,3 +2791,19 @@ textarea:focus-visible {
 .daily-notes-input::placeholder {
     color: var(--text-faint);
 }
+
+.search-filters-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    margin-bottom: 14px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.search-filters-bar[hidden] {
+    display: none;
+}
