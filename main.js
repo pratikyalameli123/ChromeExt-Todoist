@@ -72,6 +72,8 @@ const dom = {
     overdueBannerText: document.getElementById("overdue-banner-text"),
     overdueViewBtn: document.getElementById("overdue-view-btn"),
     overdueMoveBtn: document.getElementById("overdue-move-btn"),
+    onboardingHint: document.getElementById("onboarding-hint"),
+    onboardingDismissBtn: document.getElementById("onboarding-dismiss-btn"),
     pomoBar: document.getElementById("pomo-bar"),
     pomoPhase: document.getElementById("pomo-phase"),
     pomoTaskTitle: document.getElementById("pomo-task-title"),
@@ -783,6 +785,7 @@ function applySettings() {
     if (dom.settingPomoWork) dom.settingPomoWork.value = String(s.pomoWorkMinutes || 25);
     if (dom.settingPomoBreak) dom.settingPomoBreak.value = String(s.pomoBreakMinutes || 5);
     if (dom.taskSortSelect) dom.taskSortSelect.value = s.sortBy || "time";
+    if (dom.onboardingHint) dom.onboardingHint.hidden = Boolean(s.onboardingDismissed);
     renderQuickLinks();
 }
 
@@ -1078,6 +1081,15 @@ function bindEvents() {
             state.data.settings.quickLinks = (state.data.settings.quickLinks || []).filter((l) => l.id !== id);
             scheduleSave();
             renderQuickLinks();
+        });
+    }
+
+    if (dom.onboardingDismissBtn) {
+        dom.onboardingDismissBtn.addEventListener("click", () => {
+            if (!state.data.settings) state.data.settings = {};
+            state.data.settings.onboardingDismissed = true;
+            if (dom.onboardingHint) dom.onboardingHint.hidden = true;
+            scheduleSave();
         });
     }
 

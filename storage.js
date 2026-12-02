@@ -5,7 +5,7 @@
    Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], settings: {} }
    ========================================================================== */
 
-const CURRENT_VERSION = 10;
+const CURRENT_VERSION = 11;
 const STORAGE_KEY = "minimalist_todo_data_v2";
 const LEGACY_STORAGE_KEY = "minimalist_todo_data_v1";
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -107,6 +107,7 @@ function sanitizeSettings(raw) {
         sortBy: VALID_SORT_MODES.has(s.sortBy) ? s.sortBy : "time",
         lastBackupDate: typeof s.lastBackupDate === "string" && DATE_KEY_RE.test(s.lastBackupDate) ? s.lastBackupDate : "",
         lastBackupReminderDate: typeof s.lastBackupReminderDate === "string" && DATE_KEY_RE.test(s.lastBackupReminderDate) ? s.lastBackupReminderDate : "",
+        onboardingDismissed: Boolean(s.onboardingDismissed),
         pomoWorkMinutes: Number.isFinite(work) && work >= 1 && work <= 120 ? Math.floor(work) : 25,
         pomoBreakMinutes: Number.isFinite(brk) && brk >= 1 && brk <= 60 ? Math.floor(brk) : 5,
         quickLinks: sanitizeQuickLinks(s.quickLinks),

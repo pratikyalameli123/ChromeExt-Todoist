@@ -592,15 +592,23 @@ export function createTasksModule(ctx) {
         }
     }
 
+    const EMPTY_TIPS = [
+        'Tip: Try quick-add syntax like "Design review tomorrow 2pm #work !high".',
+        "Tip: Press Ctrl+K (or Cmd+K) to jump to any date or add a task fast.",
+        "Tip: Drag a task onto any calendar day cell to reschedule it.",
+        "Tip: Press ? anytime to view all keyboard shortcuts."
+    ];
+
     function renderEmptyState(isSearching) {
         const todayKey = getTodayKey();
         const isPastDate = !isSearching && state.selectedDate < todayKey;
         let title = "No tasks scheduled for this day";
         let sub = "Press N or click New Task to plan something.";
+        let tip = "";
 
         if (isSearching) {
             title = "No matching tasks found";
-            sub = "Try another keyword or clear your search filter.";
+            sub = "Try another keyword or adjust your search filters.";
         } else if (state.filter === "active") {
             title = "All tasks completed";
             sub = "Everything on this day is checked off.";
@@ -610,6 +618,9 @@ export function createTasksModule(ctx) {
         } else if (isPastDate) {
             title = "No tasks recorded on this date";
             sub = "Select Today or a future date to add new tasks.";
+        } else {
+            const daySum = state.selectedDate.split("-").reduce((acc, n) => acc + Number(n), 0);
+            tip = EMPTY_TIPS[daySum % EMPTY_TIPS.length];
         }
 
         dom.emptyState.innerHTML = `
@@ -621,6 +632,7 @@ export function createTasksModule(ctx) {
           </div>
           <p class="empty-state-title">${escapeHtml(title)}</p>
           <p class="empty-state-sub">${escapeHtml(sub)}</p>
+          ${tip ? `<p class="empty-state-tip">${escapeHtml(tip)}</p>` : ""}
         `;
     }
 

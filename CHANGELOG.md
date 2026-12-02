@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- **Empty-State Tips & Onboarding Hint (v11)**: Added rotating productivity tips on empty future/today lists and a dismissible first-run quick-start hint (`storage.js` v11 migration).
 - **Search Filters**: Added search filter controls for tag, priority, done/active status, and date range (`From` → `To`) when searching.
 - **Daily Notes Box (v10)**: Added a per-date daily notes box below the task list (auto-saved, read-only on past dates, included in Markdown export; `storage.js` v10 migration).
 - **Markdown Export & Weekly Backup Reminder (v9)**: Added one-click Markdown export (`.md`) and a weekly non-blocking JSON backup reminder toast (`storage.js` v9 migration).
