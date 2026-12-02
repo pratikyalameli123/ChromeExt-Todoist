@@ -21,6 +21,7 @@ const state = {
     activeView: "tasks",
     activePlanId: null,
     selectedDate: initialToday,
+    calView: "month",
     viewYear: initialDateObj.getFullYear(),
     viewMonth: initialDateObj.getMonth(),
     filter: "all",
@@ -98,6 +99,8 @@ const dom = {
     emptyState: document.getElementById("empty-state"),
 
     calMonthLabel: document.getElementById("cal-month-label"),
+    calViewToggle: document.getElementById("cal-view-toggle"),
+    calWeekdays: document.getElementById("cal-weekdays"),
     calTodayBtn: document.getElementById("cal-today-btn"),
     calPrevBtn: document.getElementById("cal-prev-btn"),
     calNextBtn: document.getElementById("cal-next-btn"),
@@ -378,7 +381,7 @@ function selectDate(newDateKey) {
         }
     }
 
-    if (monthChanged) {
+    if (monthChanged || state.calView === "week") {
         calendarMod.renderCalendar();
     } else {
         const prevEl = dom.calGrid.querySelector(`.cal-day[data-date="${prevDate}"]`);

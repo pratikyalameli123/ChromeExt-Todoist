@@ -3,10 +3,38 @@
    Monthly Calendar Rendering & Day Status Indicators
    ========================================================================== */
 
-import { MONTH_NAMES, pad2, getTodayKey, formatFullDate } from "./dates.js";
+import { MONTH_NAMES, pad2, fromDateKey, addDays, getTodayKey, formatFullDate, formatShortDate } from "./dates.js";
+
+const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function createCalendarModule(ctx) {
     const { state, dom } = ctx;
+
+    function getWeekStart() {
+        return state.data.settings && state.data.settings.weekStart === 1 ? 1 : 0;
+    }
+
+    function getWeekDates(anchorDateKey) {
+        const weekStart = getWeekStart();
+        const dt = fromDateKey(anchorDateKey);
+        const diff = (dt.getDay() - weekStart + 7) % 7;
+        const startKey = addDays(anchorDateKey, -diff);
+        const keys = [];
+        for (let i = 0; i < 7; i++) {
+            keys.push(addDays(startKey, i));
+        }
+        return keys;
+    }
+
+    function renderWeekdaysHeader() {
+        if (!dom.calWeekdays) return;
+        const weekStart = getWeekStart();
+        const spans = [];
+        for (let i = 0; i < 7; i++) {
+            spans.push(`<span>${DAY_NAMES[(weekStart + i) % 7]}</span>`);
+        }
+        dom.calWeekdays.innerHTML = spans.join("");
+    }
 
     function getDateTaskStatus(dateKey, todayKey) {
         const tasks = ctx.getTasksForDate(dateKey);
@@ -17,15 +45,25 @@ export function createCalendarModule(ctx) {
     }
 
     function updateCalendarMonthSummary() {
-        const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
         let openTasks = 0;
         let doneTasks = 0;
-        for (let day = 1; day <= daysInMonth; day++) {
-            const dateKey = `${state.viewYear}-${pad2(state.viewMonth + 1)}-${pad2(day)}`;
-            const list = ctx.getTasksForDate(dateKey);
-            for (const t of list) {
-                if (t.done) doneTasks++;
-                else openTasks++;
+        if (state.calView === "week") {
+            for (const dateKey of getWeekDates(state.selectedDate)) {
+                const list = ctx.getTasksForDate(dateKey);
+                for (const t of list) {
+                    if (t.done) doneTasks++;
+                    else openTasks++;
+                }
+            }
+        } else {
+            const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
+            for (let day = 1; day <= daysInMonth; day++) {
+                const dateKey = `${state.viewYear}-${pad2(state.viewMonth + 1)}-${pad2(day)}`;
+                const list = ctx.getTasksForDate(dateKey);
+                for (const t of list) {
+                    if (t.done) doneTasks++;
+                    else openTasks++;
+                }
             }
         }
         dom.calMonthSummary.textContent = `${openTasks} open · ${doneTasks} done`;
@@ -56,18 +94,86 @@ export function createCalendarModule(ctx) {
         }
     }
 
+    function buildCalendarCell(dateKey, dayNumber, isOutside, todayKey) {
+        const status = getDateTaskStatus(dateKey, todayKey);
+
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cal-day";
+        btn.dataset.date = dateKey;
+        btn.setAttribute("role", "gridcell");
+        btn.setAttribute("aria-label", formatFullDate(dateKey));
+
+        if (isOutside) btn.classList.add("is-outside");
+        if (dateKey < todayKey) btn.classList.add("is-past");
+        if (dateKey === todayKey) btn.classList.add("is-today");
+        if (dateKey === state.selectedDate) {
+            btn.classList.add("is-selected");
+            btn.setAttribute("aria-selected", "true");
+        }
+        if (status.count > 0) btn.classList.add("has-tasks");
+        if (status.hasOverdue) btn.classList.add("has-overdue");
+        if (status.allDone) btn.classList.add("all-done");
+
+        const numSpan = document.createElement("span");
+        numSpan.textContent = String(dayNumber);
+        btn.appendChild(numSpan);
+
+        const dotsWrap = document.createElement("span");
+        dotsWrap.className = "cal-dots";
+        dotsWrap.setAttribute("aria-hidden", "true");
+        const dotCount = Math.min(status.count, 3);
+        for (let d = 0; d < dotCount; d++) {
+            const dot = document.createElement("span");
+            dot.className = "cal-dot";
+            dotsWrap.appendChild(dot);
+        }
+        btn.appendChild(dotsWrap);
+
+        return btn;
+    }
+
     function renderCalendar() {
         const todayKey = getTodayKey();
+        renderWeekdaysHeader();
+        if (dom.calViewToggle) {
+            for (const btn of dom.calViewToggle.querySelectorAll(".cal-view-btn")) {
+                btn.classList.toggle("is-active", btn.dataset.calView === state.calView);
+            }
+        }
+        dom.calGrid.classList.toggle("is-week-view", state.calView === "week");
+
+        const frag = document.createDocumentFragment();
+
+        if (state.calView === "week") {
+            const weekKeys = getWeekDates(state.selectedDate);
+            const firstDt = fromDateKey(weekKeys[0]);
+            const lastDt = fromDateKey(weekKeys[6]);
+            const label = firstDt.getMonth() === lastDt.getMonth()
+                ? `${MONTH_NAMES[firstDt.getMonth()]} ${firstDt.getDate()}–${lastDt.getDate()}`
+                : `${formatShortDate(weekKeys[0])} – ${formatShortDate(weekKeys[6])}`;
+            dom.calMonthLabel.innerHTML = `<span>${label}</span><span class="cal-year-num">${lastDt.getFullYear()}</span>`;
+            updateCalendarMonthSummary();
+
+            for (const dateKey of weekKeys) {
+                const dt = fromDateKey(dateKey);
+                const isOutside = dt.getMonth() !== state.viewMonth;
+                frag.appendChild(buildCalendarCell(dateKey, dt.getDate(), isOutside, todayKey));
+            }
+            dom.calGrid.replaceChildren(frag);
+            return;
+        }
+
         dom.calMonthLabel.innerHTML = `<span>${MONTH_NAMES[state.viewMonth]}</span><span class="cal-year-num">${state.viewYear}</span>`;
         updateCalendarMonthSummary();
 
+        const weekStart = getWeekStart();
         const firstOfMonth = new Date(state.viewYear, state.viewMonth, 1, 12, 0, 0);
-        const startWeekday = firstOfMonth.getDay();
+        const startWeekday = (firstOfMonth.getDay() - weekStart + 7) % 7;
         const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
         const prevMonthDays = new Date(state.viewYear, state.viewMonth, 0).getDate();
 
         const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
-        const frag = document.createDocumentFragment();
 
         for (let i = 0; i < totalCells; i++) {
             let cellYear = state.viewYear;
@@ -96,48 +202,22 @@ export function createCalendarModule(ctx) {
             }
 
             const dateKey = `${cellYear}-${pad2(cellMonth + 1)}-${pad2(dayNumber)}`;
-            const status = getDateTaskStatus(dateKey, todayKey);
-
-            const btn = document.createElement("button");
-            btn.type = "button";
-            btn.className = "cal-day";
-            btn.dataset.date = dateKey;
-            btn.setAttribute("role", "gridcell");
-            btn.setAttribute("aria-label", formatFullDate(dateKey));
-
-            if (isOutside) btn.classList.add("is-outside");
-            if (dateKey < todayKey) btn.classList.add("is-past");
-            if (dateKey === todayKey) btn.classList.add("is-today");
-            if (dateKey === state.selectedDate) {
-                btn.classList.add("is-selected");
-                btn.setAttribute("aria-selected", "true");
-            }
-            if (status.count > 0) btn.classList.add("has-tasks");
-            if (status.hasOverdue) btn.classList.add("has-overdue");
-            if (status.allDone) btn.classList.add("all-done");
-
-            const numSpan = document.createElement("span");
-            numSpan.textContent = String(dayNumber);
-            btn.appendChild(numSpan);
-
-            const dotsWrap = document.createElement("span");
-            dotsWrap.className = "cal-dots";
-            dotsWrap.setAttribute("aria-hidden", "true");
-            const dotCount = Math.min(status.count, 3);
-            for (let d = 0; d < dotCount; d++) {
-                const dot = document.createElement("span");
-                dot.className = "cal-dot";
-                dotsWrap.appendChild(dot);
-            }
-            btn.appendChild(dotsWrap);
-
-            frag.appendChild(btn);
+            frag.appendChild(buildCalendarCell(dateKey, dayNumber, isOutside, todayKey));
         }
 
         dom.calGrid.replaceChildren(frag);
     }
 
     function bindCalendarEvents() {
+        if (dom.calViewToggle) {
+            dom.calViewToggle.addEventListener("click", (e) => {
+                const btn = e.target.closest(".cal-view-btn");
+                if (!btn || !btn.dataset.calView) return;
+                state.calView = btn.dataset.calView === "week" ? "week" : "month";
+                renderCalendar();
+            });
+        }
+
         dom.calGrid.addEventListener("click", (e) => {
             const btn = e.target.closest(".cal-day");
             if (!btn || !btn.dataset.date) return;
@@ -145,6 +225,10 @@ export function createCalendarModule(ctx) {
         });
 
         dom.calPrevBtn.addEventListener("click", () => {
+            if (state.calView === "week") {
+                ctx.selectDate(addDays(state.selectedDate, -7));
+                return;
+            }
             state.viewMonth -= 1;
             if (state.viewMonth < 0) {
                 state.viewMonth = 11;
@@ -154,6 +238,10 @@ export function createCalendarModule(ctx) {
         });
 
         dom.calNextBtn.addEventListener("click", () => {
+            if (state.calView === "week") {
+                ctx.selectDate(addDays(state.selectedDate, 7));
+                return;
+            }
             state.viewMonth += 1;
             if (state.viewMonth > 11) {
                 state.viewMonth = 0;

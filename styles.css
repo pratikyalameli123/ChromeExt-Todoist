@@ -2247,3 +2247,42 @@ textarea:focus-visible {
     color: var(--text-faint);
     font-size: 0.7rem;
 }
+
+.cal-title-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.cal-view-toggle {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px;
+    border-radius: 7px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+}
+
+.cal-view-btn {
+    height: 22px;
+    padding: 0 7px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--text-muted);
+    font-family: inherit;
+    font-size: 0.7rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background var(--ease), color var(--ease);
+}
+
+.cal-view-btn.is-active {
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow-xs);
+}
+
+.cal-grid.is-week-view .cal-day {
+    min-height: 46px;
+}

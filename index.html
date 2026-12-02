@@ -256,7 +256,13 @@
             <div class="calendar-column">
                 <aside class="calendar-pane" aria-label="Monthly calendar">
                     <div class="cal-header">
-                        <h2 id="cal-month-label" class="cal-month-label"></h2>
+                        <div class="cal-title-row">
+                            <h2 id="cal-month-label" class="cal-month-label"></h2>
+                            <div id="cal-view-toggle" class="cal-view-toggle" role="group" aria-label="Calendar view">
+                                <button type="button" class="cal-view-btn is-active" data-cal-view="month">Month</button>
+                                <button type="button" class="cal-view-btn" data-cal-view="week">Week</button>
+                            </div>
+                        </div>
                         <div class="cal-nav">
                             <button id="cal-prev-btn" class="cal-arrow-btn" type="button" aria-label="Previous month"
                                 title="Previous month">
@@ -277,7 +283,7 @@
                         </div>
                     </div>
 
-                    <div class="cal-weekdays" aria-hidden="true">
+                    <div id="cal-weekdays" class="cal-weekdays" aria-hidden="true">
                         <span>Sun</span>
                         <span>Mon</span>
                         <span>Tue</span>

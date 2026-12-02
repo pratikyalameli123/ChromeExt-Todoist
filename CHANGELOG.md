@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- **Calendar Week View**: Added a Month / Week toggle in the calendar header with week navigation and summary.
 - **Snooze Tasks**: Added a snooze menu on active tasks to move them to Tomorrow (+1 day) or Next week (+7 days) with Undo support.
 - **Overdue Banner**: Displays an overdue banner at the top of the task pane whenever unfinished tasks exist on past dates, with "View" and "Move all to Today" actions.
 - **Clear Completed**: Added a "Clear completed" button in the tasks toolbar with Undo support.
