@@ -203,16 +203,14 @@ const ExtensionBridge = {
     updateBadge() {
         if (!this.isExtensionContext()) return;
         try {
+            if (typeof chrome.action === "undefined" || typeof chrome.action.setBadgeText !== "function") return;
             const todayTasks = tasksMod.getTasksForDate(getTodayKey());
             const activeCount = todayTasks.filter((t) => !t.done).length;
             const text = activeCount > 0 ? String(activeCount) : "";
-            const api = chrome.action || chrome.browserAction;
-            if (api && typeof api.setBadgeText === "function") {
-                if (typeof api.setBadgeBackgroundColor === "function") {
-                    api.setBadgeBackgroundColor({ color: "#2563eb" });
-                }
-                api.setBadgeText({ text });
+            if (typeof chrome.action.setBadgeBackgroundColor === "function") {
+                chrome.action.setBadgeBackgroundColor({ color: "#2563eb" });
             }
+            chrome.action.setBadgeText({ text });
         } catch (_) {
             // Safe no-op outside extension permissions
         }
@@ -224,30 +222,36 @@ const ExtensionBridge = {
         dom.saveTabBtn.hidden = false;
         dom.saveTabBtn.addEventListener("click", () => {
             try {
-                chrome.tabs.query({ currentWindow: true }, (tabs) => {
-                    if (!Array.isArray(tabs) || tabs.length === 0) return;
-                    const activeTab =
-                        tabs.find((t) => t.active && t.url && !t.url.startsWith("chrome://") && !t.url.startsWith("brave://")) ||
-                        tabs.find((t) => t.url && !t.url.startsWith("chrome://") && !t.url.startsWith("brave://")) ||
-                        tabs.find((t) => t.active);
-
-                    if (!activeTab || !activeTab.title) {
+                chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                    if (chrome.runtime && chrome.runtime.lastError) {
+                        showToast("Unable to access browser tab.");
+                        return;
+                    }
+                    const activeTab = Array.isArray(tabs) ? tabs[0] : null;
+                    if (!activeTab) {
+                        showToast("No active browser tab found to save.");
+                        return;
+                    }
+                    const rawUrl = typeof activeTab.url === "string" ? activeTab.url : "";
+                    const rawTitle = typeof activeTab.title === "string" ? activeTab.title.trim() : "";
+                    const title = rawTitle || rawUrl;
+                    if (!title) {
                         showToast("No active webpage tab found to save.");
                         return;
                     }
 
                     const todayKey = getTodayKey();
                     const created = tasksMod.createTask(todayKey, {
-                        title: activeTab.title,
-                        priority: "medium",
-                        repeat: "none",
-                        notes: activeTab.url || ""
+                        title,
+                        priority: (state.data.settings && state.data.settings.defaultPriority) || "medium",
+                        repeat: { type: "none", days: [] },
+                        notes: rawUrl
                     });
 
                     if (created) {
                         selectDate(todayKey);
                         switchView("tasks");
-                        showToast(`Saved tab "${activeTab.title.slice(0, 42)}" to Today.`);
+                        showToast(`Saved tab "${title.slice(0, 42)}" to Today.`);
                     }
                 });
             } catch (_) {

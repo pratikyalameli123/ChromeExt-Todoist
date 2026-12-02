@@ -17,26 +17,43 @@ const VALID_SORT_MODES = new Set(["manual", "priority", "time", "title"]);
 
 let memoryData = createEmptyDataset();
 let lastSerialized = "";
+const recentLocalWrites = new Set();
+
+function hasChromeStorage() {
+    return typeof chrome !== "undefined" && Boolean(chrome.storage && chrome.storage.local);
+}
 
 const adapter = {
     async get(key) {
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : null;
+        if (!hasChromeStorage()) return null;
+        const result = await chrome.storage.local.get(key);
+        return result && Object.prototype.hasOwnProperty.call(result, key) ? result[key] : null;
     },
     async set(key, value) {
+        if (!hasChromeStorage()) return;
         const serialized = JSON.stringify(value);
         lastSerialized = serialized;
-        localStorage.setItem(key, serialized);
+        recentLocalWrites.add(serialized);
+        const timer = setTimeout(() => recentLocalWrites.delete(serialized), 2000);
+        if (typeof timer.unref === "function") timer.unref();
+        await chrome.storage.local.set({ [key]: value });
     },
     onChanged(listener) {
-        const handler = (event) => {
-            if (event.storageArea !== localStorage) return;
-            if (event.key !== STORAGE_KEY) return;
-            if (event.newValue !== null && event.newValue === lastSerialized) return;
+        if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.onChanged) {
+            return () => {};
+        }
+        const handler = (changes, areaName) => {
+            if (areaName !== "local") return;
+            const change = changes[STORAGE_KEY];
+            if (!change) return;
+            const incomingSerialized = change.newValue !== undefined ? JSON.stringify(change.newValue) : "";
+            if (incomingSerialized && (incomingSerialized === lastSerialized || recentLocalWrites.has(incomingSerialized))) {
+                return;
+            }
             listener();
         };
-        window.addEventListener("storage", handler);
-        return () => window.removeEventListener("storage", handler);
+        chrome.storage.onChanged.addListener(handler);
+        return () => chrome.storage.onChanged.removeListener(handler);
     }
 };
 
