@@ -704,6 +704,20 @@ export function createTasksModule(ctx) {
                 <line x1="3" y1="18" x2="3.01" y2="18"></line>
               </svg>
             </button>
+            <button class="row-action-btn" type="button" data-action="duplicate" aria-label="Duplicate task" title="Duplicate">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+            </button>
+            <button class="row-action-btn" type="button" data-action="copy-to-date" aria-label="Copy to another date" title="Copy to date">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                <line x1="16" y1="2" x2="16" y2="6"></line>
+                <line x1="8" y1="2" x2="8" y2="6"></line>
+                <line x1="3" y1="10" x2="21" y2="10"></line>
+              </svg>
+            </button>
             <button class="row-action-btn" type="button" data-action="edit" aria-label="Edit task" title="Edit">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
@@ -1190,6 +1204,47 @@ export function createTasksModule(ctx) {
                 return;
             }
 
+            if (action === "duplicate") {
+                const todayKey = getTodayKey();
+                const targetDate = dateKey >= todayKey ? dateKey : todayKey;
+                const copySubtasks = Array.isArray(sourceTask.subtasks)
+                    ? sourceTask.subtasks.map((st) => ({
+                        id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                        title: st.title,
+                        done: false
+                    }))
+                    : [];
+                const duplicated = createTask(targetDate, {
+                    title: `${sourceTask.title} (copy)`,
+                    priority: sourceTask.priority || "medium",
+                    time: sourceTask.time || "",
+                    tags: Array.isArray(sourceTask.tags) ? [...sourceTask.tags] : [],
+                    notes: sourceTask.notes || "",
+                    subtasks: copySubtasks,
+                    fromDate: targetDate,
+                    toDate: targetDate
+                });
+                if (duplicated) {
+                    renderTaskList();
+                    ctx.updateCalendarDayIndicator(targetDate);
+                    ctx.showToast(targetDate === dateKey ? "Duplicated task." : "Duplicated task to Today.");
+                }
+                return;
+            }
+
+            if (action === "copy-to-date") {
+                if (!dom.copyDateBackdrop || !dom.copyDateInput) return;
+                const todayKey = getTodayKey();
+                const defaultTarget = addDays(dateKey > todayKey ? dateKey : todayKey, 1);
+                state.copySource = { task: sourceTask };
+                dom.copyDateTaskLabel.textContent = sourceTask.title;
+                dom.copyDateInput.min = todayKey;
+                dom.copyDateInput.value = defaultTarget;
+                dom.copyDateBackdrop.hidden = false;
+                dom.copyDateInput.focus();
+                return;
+            }
+
             if (action === "edit") {
                 state.editingTaskId = taskId;
                 state.editingTaskDate = dateKey;
@@ -1542,6 +1597,54 @@ export function createTasksModule(ctx) {
                 }
             }
         });
+
+        if (dom.copyDateBackdrop) {
+            dom.copyDateBackdrop.addEventListener("click", (e) => {
+                if (e.target === dom.copyDateBackdrop) dom.copyDateBackdrop.hidden = true;
+            });
+        }
+        if (dom.copyDateCloseBtn) {
+            dom.copyDateCloseBtn.addEventListener("click", () => {
+                dom.copyDateBackdrop.hidden = true;
+            });
+        }
+        if (dom.copyDateForm) {
+            dom.copyDateForm.addEventListener("submit", (e) => {
+                e.preventDefault();
+                if (!state.copySource || !state.copySource.task) return;
+                const todayKey = getTodayKey();
+                const targetDate = dom.copyDateInput.value;
+                if (!targetDate || targetDate < todayKey) {
+                    ctx.showToast("Please pick Today or a future date.");
+                    return;
+                }
+                const src = state.copySource.task;
+                const copySubtasks = Array.isArray(src.subtasks)
+                    ? src.subtasks.map((st) => ({
+                        id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                        title: st.title,
+                        done: false
+                    }))
+                    : [];
+                const copied = createTask(targetDate, {
+                    title: src.title,
+                    priority: src.priority || "medium",
+                    time: src.time || "",
+                    tags: Array.isArray(src.tags) ? [...src.tags] : [],
+                    notes: src.notes || "",
+                    subtasks: copySubtasks,
+                    fromDate: targetDate,
+                    toDate: targetDate
+                });
+                dom.copyDateBackdrop.hidden = true;
+                state.copySource = null;
+                if (copied) {
+                    ctx.updateCalendarDayIndicator(targetDate);
+                    renderTaskList();
+                    ctx.showToast(`Copied "${src.title}" to ${formatShortDate(targetDate)}.`);
+                }
+            });
+        }
     }
 
     function incrementTaskPomo(taskId, originDate) {

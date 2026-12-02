@@ -2703,3 +2703,29 @@ textarea:focus-visible {
 .quick-link-url-input {
     width: 180px;
 }
+
+.modal-card-sm {
+    max-width: 360px;
+}
+
+.copy-date-form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.copy-date-task-label {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.copy-date-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}

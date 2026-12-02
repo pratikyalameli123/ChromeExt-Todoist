@@ -143,7 +143,12 @@ const dom = {
     quickLinkForm: document.getElementById("quick-link-form"),
     quickLinkLabel: document.getElementById("quick-link-label"),
     quickLinkUrl: document.getElementById("quick-link-url"),
-    quickLinkCancelBtn: document.getElementById("quick-link-cancel-btn")
+    quickLinkCancelBtn: document.getElementById("quick-link-cancel-btn"),
+    copyDateBackdrop: document.getElementById("copy-date-modal-backdrop"),
+    copyDateCloseBtn: document.getElementById("copy-date-close-btn"),
+    copyDateForm: document.getElementById("copy-date-form"),
+    copyDateTaskLabel: document.getElementById("copy-date-task-label"),
+    copyDateInput: document.getElementById("copy-date-input")
 };
 
 /* -------------------- Shared Module Context -------------------- */
@@ -1095,6 +1100,10 @@ function bindEvents() {
                 target.isContentEditable);
 
         if (e.key === "Escape") {
+            if (dom.copyDateBackdrop && !dom.copyDateBackdrop.hidden) {
+                dom.copyDateBackdrop.hidden = true;
+                return;
+            }
             if (dom.settingsBackdrop && !dom.settingsBackdrop.hidden) {
                 closeSettingsModal();
                 return;

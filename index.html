@@ -497,6 +497,28 @@
         </div>
     </div>
 
+    <!-- Copy Task to Date Modal -->
+    <div id="copy-date-modal-backdrop" class="modal-backdrop" hidden>
+        <div class="modal-card modal-card-sm" role="dialog" aria-modal="true" aria-labelledby="copy-date-title">
+            <div class="modal-header">
+                <h2 id="copy-date-title" class="modal-title">Copy Task to Date</h2>
+                <button id="copy-date-close-btn" class="row-action-btn" type="button" aria-label="Close">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <form id="copy-date-form" class="copy-date-form">
+                <p id="copy-date-task-label" class="copy-date-task-label"></p>
+                <div class="copy-date-row">
+                    <input id="copy-date-input" class="field-pill" type="date" required aria-label="Target date">
+                    <button class="btn-solid-sm" type="submit">Copy</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
     <script type="module" src="main.js"></script>
 </body>
 
