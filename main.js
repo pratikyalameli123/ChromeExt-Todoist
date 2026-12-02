@@ -124,7 +124,9 @@ const dom = {
     toastUndoBtn: document.getElementById("toast-undo-btn"),
     cmdPaletteBackdrop: document.getElementById("cmd-palette-backdrop"),
     cmdPaletteInput: document.getElementById("cmd-palette-input"),
-    cmdPaletteList: document.getElementById("cmd-palette-list")
+    cmdPaletteList: document.getElementById("cmd-palette-list"),
+    shortcutsBackdrop: document.getElementById("shortcuts-modal-backdrop"),
+    shortcutsCloseBtn: document.getElementById("shortcuts-close-btn")
 };
 
 /* -------------------- Shared Module Context -------------------- */
@@ -646,6 +648,11 @@ function getCommandPaletteItems(rawQuery) {
             label: "Toggle Light / Dark theme",
             hint: "Theme",
             run: () => toggleTheme()
+        },
+        {
+            label: "Keyboard shortcuts help",
+            hint: "?",
+            run: () => openShortcutsModal()
         }
     ];
 
@@ -694,6 +701,14 @@ function executeCommandAt(idx) {
     if (!item) return;
     closeCommandPalette();
     item.run();
+}
+
+function openShortcutsModal() {
+    if (dom.shortcutsBackdrop) dom.shortcutsBackdrop.hidden = false;
+}
+
+function closeShortcutsModal() {
+    if (dom.shortcutsBackdrop) dom.shortcutsBackdrop.hidden = true;
 }
 
 /* -------------------- Global Event Listeners -------------------- */
@@ -754,6 +769,15 @@ function bindEvents() {
             if (!li) return;
             executeCommandAt(Number(li.dataset.cmdIndex));
         });
+    }
+
+    if (dom.shortcutsBackdrop) {
+        dom.shortcutsBackdrop.addEventListener("click", (e) => {
+            if (e.target === dom.shortcutsBackdrop) closeShortcutsModal();
+        });
+    }
+    if (dom.shortcutsCloseBtn) {
+        dom.shortcutsCloseBtn.addEventListener("click", closeShortcutsModal);
     }
 
     /* Debounced Search (~150ms) */
@@ -859,6 +883,14 @@ function bindEvents() {
                 target.isContentEditable);
 
         if (e.key === "Escape") {
+            if (dom.shortcutsBackdrop && !dom.shortcutsBackdrop.hidden) {
+                closeShortcutsModal();
+                return;
+            }
+            if (dom.cmdPaletteBackdrop && !dom.cmdPaletteBackdrop.hidden) {
+                closeCommandPalette();
+                return;
+            }
             if (!dom.composerForm.hidden) {
                 tasksMod.closeComposer();
                 return;
@@ -888,6 +920,13 @@ function bindEvents() {
             e.preventDefault();
             dom.searchInput.focus();
             dom.searchInput.select();
+            return;
+        }
+
+        if (e.key === "?") {
+            e.preventDefault();
+            if (dom.shortcutsBackdrop && dom.shortcutsBackdrop.hidden) openShortcutsModal();
+            else closeShortcutsModal();
             return;
         }
 
