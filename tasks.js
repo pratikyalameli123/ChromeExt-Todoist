@@ -102,6 +102,46 @@ export function sortTasks(tasksArray, sortBy = "time") {
         .map((entry) => entry.task);
 }
 
+export function buildMarkdownExport(data, clock24h = false) {
+    const lines = ["# Tasks Export", ""];
+    const tasksMap = data && data.tasks ? data.tasks : {};
+    const dateKeys = Object.keys(tasksMap).filter((k) => DATE_KEY_RE.test(k)).sort();
+
+    if (dateKeys.length === 0) {
+        lines.push("_No tasks recorded._");
+        return lines.join("\n");
+    }
+
+    for (const dateKey of dateKeys) {
+        const list = Array.isArray(tasksMap[dateKey]) ? tasksMap[dateKey] : [];
+        if (list.length === 0) continue;
+        lines.push(`## ${dateKey} — ${formatFullDate(dateKey)}`);
+        for (const task of list) {
+            const check = task.done ? "x" : " ";
+            const meta = [];
+            if (task.time) meta.push(formatTime(task.time, clock24h));
+            if (task.priority && task.priority !== "medium") meta.push(`!${task.priority}`);
+            const rep = formatRepeatLabel(task.repeat);
+            if (rep) meta.push(`↻ ${rep}`);
+            if (Array.isArray(task.tags) && task.tags.length > 0) {
+                meta.push(task.tags.map((t) => `#${t}`).join(" "));
+            }
+            const suffix = meta.length > 0 ? ` (${meta.join(" · ")})` : "";
+            lines.push(`- [${check}] ${task.title}${suffix}`);
+            if (task.notes) {
+                lines.push(`  > ${task.notes.replace(/\r?\n/g, " ")}`);
+            }
+            if (Array.isArray(task.subtasks)) {
+                for (const st of task.subtasks) {
+                    lines.push(`  - [${st.done ? "x" : " "}] ${st.title}`);
+                }
+            }
+        }
+        lines.push("");
+    }
+    return lines.join("\n");
+}
+
 export function createTasksModule(ctx) {
     const { state, dom } = ctx;
 

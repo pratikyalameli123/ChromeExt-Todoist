@@ -6,7 +6,7 @@
 import { Storage } from "./storage.js";
 import { toDateKey, fromDateKey, getTodayKey, addDays, formatFullDate, formatShortDate, escapeHtml } from "./dates.js";
 import { resolveDateToken, parseQuickAdd } from "./parser.js";
-import { createTasksModule } from "./tasks.js";
+import { createTasksModule, buildMarkdownExport } from "./tasks.js";
 import { createCalendarModule } from "./calendar.js";
 import { createPlannerModule } from "./planner.js";
 
@@ -57,6 +57,7 @@ const dom = {
     searchClear: document.getElementById("search-clear"),
     saveTabBtn: document.getElementById("save-tab-btn"),
     exportBtn: document.getElementById("export-btn"),
+    exportMdBtn: document.getElementById("export-md-btn"),
     importBtn: document.getElementById("import-btn"),
     importFileInput: document.getElementById("import-file-input"),
     themeToggle: document.getElementById("theme-toggle"),
@@ -683,6 +684,11 @@ function getCommandPaletteItems(rawQuery) {
             label: "Open Settings",
             hint: "Prefs",
             run: () => openSettingsModal()
+        },
+        {
+            label: "Export tasks as Markdown",
+            hint: ".md",
+            run: () => exportMarkdownBackup()
         }
     ];
 
@@ -817,6 +823,70 @@ function openSettingsModal() {
 
 function closeSettingsModal() {
     if (dom.settingsBackdrop) dom.settingsBackdrop.hidden = true;
+}
+
+function downloadTextFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+}
+
+async function exportJsonBackup() {
+    if (!state.data.settings) state.data.settings = {};
+    state.data.settings.lastBackupDate = getTodayKey();
+    syncPlansIntoDataset();
+    scheduleSave();
+    const jsonStr = await Storage.exportData(state.data);
+    downloadTextFile(`tasks-backup-${getTodayKey()}.json`, jsonStr, "application/json");
+    showToast("Exported tasks as JSON.");
+}
+
+function exportMarkdownBackup() {
+    const use24h = Boolean(state.data.settings && state.data.settings.clock24h);
+    const mdStr = buildMarkdownExport(state.data, use24h);
+    downloadTextFile(`tasks-export-${getTodayKey()}.md`, mdStr, "text/markdown;charset=utf-8");
+    showToast("Exported tasks as Markdown.");
+}
+
+function checkWeeklyBackupReminder() {
+    const todayKey = getTodayKey();
+    if (!state.data.settings) state.data.settings = {};
+    const dateCount = tasksMod.getAllDateKeys().length;
+    if (dateCount === 0) {
+        if (!state.data.settings.lastBackupDate) {
+            state.data.settings.lastBackupDate = todayKey;
+            scheduleSave();
+        }
+        return;
+    }
+
+    const lastReminded = state.data.settings.lastBackupReminderDate;
+    if (lastReminded === todayKey) return;
+
+    const lastBackup = state.data.settings.lastBackupDate;
+    let shouldRemind = !lastBackup;
+    if (lastBackup) {
+        const daysSince = Math.round(
+            (fromDateKey(todayKey).getTime() - fromDateKey(lastBackup).getTime()) / 86400000
+        );
+        shouldRemind = daysSince >= 7;
+    }
+
+    if (shouldRemind) {
+        state.data.settings.lastBackupReminderDate = todayKey;
+        scheduleSave();
+        showToast("Weekly backup reminder — save a JSON backup of your tasks.", () => {
+            exportJsonBackup();
+            dismissToast();
+        });
+        dom.toastUndoBtn.textContent = "Backup";
+    }
 }
 
 /* -------------------- Global Event Listeners -------------------- */
@@ -1023,21 +1093,11 @@ function bindEvents() {
         dom.searchInput.focus();
     });
 
-    /* Export / Import JSON */
-    dom.exportBtn.addEventListener("click", async () => {
-        syncPlansIntoDataset();
-        const jsonStr = await Storage.exportData(state.data);
-        const blob = new Blob([jsonStr], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = `tasks-backup-${getTodayKey()}.json`;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-        showToast("Exported tasks as JSON.");
-    });
+    /* Export / Import JSON & Markdown */
+    dom.exportBtn.addEventListener("click", exportJsonBackup);
+    if (dom.exportMdBtn) {
+        dom.exportMdBtn.addEventListener("click", exportMarkdownBackup);
+    }
 
     dom.importBtn.addEventListener("click", () => {
         dom.importFileInput.value = "";
@@ -1282,6 +1342,8 @@ async function init() {
                 dismissToast();
             }
         );
+    } else {
+        checkWeeklyBackupReminder();
     }
 }
 
