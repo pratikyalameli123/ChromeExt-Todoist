@@ -5,9 +5,11 @@
    Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], settings: {} }
    ========================================================================== */
 
+const CURRENT_VERSION = 2;
 const STORAGE_KEY = "minimalist_todo_data_v2";
 const LEGACY_STORAGE_KEY = "minimalist_todo_data_v1";
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const VALID_PRIORITIES = new Set(["low", "medium", "high"]);
 
 let memoryData = createEmptyDataset();
@@ -37,7 +39,7 @@ const adapter = {
 
 function createEmptyDataset() {
     return {
-        version: 1,
+        version: CURRENT_VERSION,
         tasks: {},
         plans: [],
         templates: [],
@@ -74,7 +76,11 @@ function sanitizeTask(raw, fallbackDateKey = "") {
         : rawFrom;
     const normalizedTo = rawFrom && rawTo && rawTo < rawFrom ? rawFrom : rawTo;
 
-    // Preserve unknown extra fields (e.g., time, repeat, tags)
+    const rawTime = typeof raw.time === "string" && TIME_RE.test(raw.time.trim())
+        ? raw.time.trim()
+        : "";
+
+    // Preserve unknown extra fields (e.g., repeat, tags)
     return {
         ...raw,
         id: typeof raw.id === "string" && raw.id ? raw.id : `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -82,6 +88,7 @@ function sanitizeTask(raw, fallbackDateKey = "") {
         done: Boolean(raw.done),
         focused: Boolean(raw.focused),
         priority: VALID_PRIORITIES.has(raw.priority) ? raw.priority : "medium",
+        time: rawTime,
         fromDate: rawFrom,
         toDate: normalizedTo,
         rangeGroupId: typeof raw.rangeGroupId === "string" ? raw.rangeGroupId : "",
@@ -180,19 +187,27 @@ function migrate(raw) {
         return clean;
     }
 
-    const isNewFormat = raw.version === 1 && raw.tasks && typeof raw.tasks === "object" && !Array.isArray(raw.tasks);
+    const isVersionedFormat = Number.isFinite(raw.version) && raw.version >= 1 &&
+        raw.tasks && typeof raw.tasks === "object" && !Array.isArray(raw.tasks);
 
-    if (isNewFormat) {
-        clean.tasks = sanitizeTasksMap(raw.tasks);
-        clean.plans = Array.isArray(raw.plans) ? raw.plans.map(sanitizePlan).filter(Boolean) : [];
-        clean.templates = Array.isArray(raw.templates) ? raw.templates.map(sanitizeTemplate).filter(Boolean) : [];
-        clean.settings = raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)
-            ? { ...raw.settings }
-            : {};
-        return clean;
+    if (isVersionedFormat) {
+        let working = {
+            version: raw.version,
+            tasks: sanitizeTasksMap(raw.tasks),
+            plans: Array.isArray(raw.plans) ? raw.plans.map(sanitizePlan).filter(Boolean) : [],
+            templates: Array.isArray(raw.templates) ? raw.templates.map(sanitizeTemplate).filter(Boolean) : [],
+            settings: raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)
+                ? { ...raw.settings }
+                : {}
+        };
+        // v1 -> v2: ensure time field is normalized on all tasks
+        if (working.version < 2) {
+            working.version = 2;
+        }
+        return working;
     }
 
-    // Legacy format: top-level YYYY-MM-DD keys + _plans / _templates
+    // Legacy v0 format: top-level YYYY-MM-DD keys + _plans / _templates -> v2
     clean.tasks = sanitizeTasksMap(raw);
     clean.plans = Array.isArray(raw._plans) ? raw._plans.map(sanitizePlan).filter(Boolean) : [];
     clean.templates = Array.isArray(raw._templates) ? raw._templates.map(sanitizeTemplate).filter(Boolean) : [];

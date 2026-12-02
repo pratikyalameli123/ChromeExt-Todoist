@@ -72,6 +72,16 @@ export function formatShortDate(dateKey) {
     return SHORT_DATE_FMT.format(fromDateKey(dateKey));
 }
 
+export function formatTime(timeStr, use24h = false) {
+    if (!timeStr || !/^\d{2}:\d{2}$/.test(timeStr)) return "";
+    if (use24h) return timeStr;
+    const [hStr, mStr] = timeStr.split(":");
+    const h = Number(hStr);
+    const period = h >= 12 ? "PM" : "AM";
+    const h12 = h % 12 || 12;
+    return `${h12}:${mStr} ${period}`;
+}
+
 export function escapeHtml(str) {
     return String(str)
         .replace(/&/g, "&amp;")

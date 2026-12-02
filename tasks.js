@@ -10,6 +10,7 @@ import {
     enumerateDateRange,
     formatFullDate,
     formatShortDate,
+    formatTime,
     escapeHtml
 } from "./dates.js";
 import { parseQuickAdd } from "./parser.js";
@@ -57,6 +58,7 @@ export function createTasksModule(ctx) {
             done: false,
             focused: Boolean(payload.focused),
             priority: payload.priority || "medium",
+            time: payload.time || "",
             fromDate,
             toDate,
             rangeGroupId: payload.rangeGroupId || "",
@@ -178,6 +180,7 @@ export function createTasksModule(ctx) {
         dom.composerToDate.min = defaultDate;
         dom.composerToDate.value = defaultDate;
         dom.composerPriority.value = "medium";
+        if (dom.composerTime) dom.composerTime.value = "";
         dom.composerNotes.value = "";
         dom.composerNotes.hidden = true;
         dom.toggleNotesBtn.textContent = "+ Note";
@@ -210,6 +213,9 @@ export function createTasksModule(ctx) {
             chips.push(`${formatShortDate(parsed.fromDate)} → ${formatShortDate(parsed.toDate)}`);
         } else if (parsed.fromDate !== baseFrom) {
             chips.push(`Date: ${formatShortDate(parsed.fromDate)}`);
+        }
+        if (parsed.time) {
+            chips.push(`Time: ${formatTime(parsed.time)}`);
         }
         if (parsed.priority) {
             chips.push(`Priority: ${parsed.priority[0].toUpperCase() + parsed.priority.slice(1)}`);
@@ -351,6 +357,7 @@ export function createTasksModule(ctx) {
                     <option value="medium"${task.priority === "medium" ? " selected" : ""}>Medium</option>
                     <option value="high"${task.priority === "high" ? " selected" : ""}>High</option>
                   </select>
+                  <input class="field-pill time-pill-input" name="time" type="time" value="${escapeHtml(task.time || "")}" aria-label="Optional time">
                 </div>
                 <div class="composer-actions">
                   <button class="btn-ghost" type="button" data-action="cancel-edit">Cancel</button>
@@ -366,6 +373,11 @@ export function createTasksModule(ctx) {
         if (showDateBadge) {
             badges.push(
                 `<button type="button" class="meta-badge meta-badge-link" data-action="jump-date" title="Go to date">${formatShortDate(dateKey)}</button>`
+            );
+        }
+        if (task.time) {
+            badges.push(
+                `<span class="meta-badge meta-badge-time" title="Scheduled time">${escapeHtml(formatTime(task.time))}</span>`
             );
         }
         if (task.fromDate && task.toDate && task.fromDate !== task.toDate) {
@@ -503,6 +515,20 @@ export function createTasksModule(ctx) {
         dom.countCompleted.textContent = String(completed);
     }
 
+    function sortByTimeStable(tasksArray) {
+        return tasksArray
+            .map((task, idx) => ({ task, idx }))
+            .sort((a, b) => {
+                const ta = a.task.time || "";
+                const tb = b.task.time || "";
+                if (ta && tb) return ta.localeCompare(tb) || (a.idx - b.idx);
+                if (ta) return -1;
+                if (tb) return 1;
+                return a.idx - b.idx;
+            })
+            .map((entry) => entry.task);
+    }
+
     function renderTaskList() {
         updateHeaderAndProgress();
         const query = state.searchQuery.trim().toLowerCase();
@@ -537,8 +563,8 @@ export function createTasksModule(ctx) {
             const list = getTasksForDate(state.selectedDate);
             updateFilterCounts(list);
             const visibleTasks = list.filter(matchesCurrentFilter);
-            const pinnedTasks = visibleTasks.filter((t) => t.focused);
-            const regularTasks = visibleTasks.filter((t) => !t.focused);
+            const pinnedTasks = sortByTimeStable(visibleTasks.filter((t) => t.focused));
+            const regularTasks = sortByTimeStable(visibleTasks.filter((t) => !t.focused));
 
             if (pinnedTasks.length > 0) {
                 const totalPinnedOnDay = list.filter((t) => t.focused).length;
@@ -654,11 +680,13 @@ export function createTasksModule(ctx) {
             const targetFrom = parsed.fromDate >= todayKey ? parsed.fromDate : todayKey;
             const targetTo = parsed.toDate >= targetFrom ? parsed.toDate : targetFrom;
             const finalPriority = parsed.priority || dom.composerPriority.value;
+            const finalTime = parsed.time || (dom.composerTime ? dom.composerTime.value : "");
             const notes = dom.composerNotes.value.trim();
 
             const createdEntries = createTaskRange(targetFrom, targetTo, {
                 title: parsed.title,
                 priority: finalPriority,
+                time: finalTime,
                 notes
             });
 
@@ -857,6 +885,7 @@ export function createTasksModule(ctx) {
             }
 
             const newPriority = form.elements.priority.value;
+            const newTime = form.elements.time ? form.elements.time.value : (originalTask.time || "");
             const newNotes = form.elements.notes.value.trim();
 
             const oldList = getTasksForDate(oldDate);
@@ -892,6 +921,7 @@ export function createTasksModule(ctx) {
                     id: dKey === oldDate ? originalTask.id : `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                     title: newTitle,
                     priority: newPriority,
+                    time: newTime,
                     fromDate: newFrom,
                     toDate: newTo,
                     rangeGroupId: nextGroupId,

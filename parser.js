@@ -71,7 +71,43 @@ export function parseQuickAdd(rawText, fallbackFromKey, fallbackToKey = fallback
     let parsedFrom = fallbackFromKey >= todayKey ? fallbackFromKey : todayKey;
     let parsedTo = fallbackToKey >= parsedFrom ? fallbackToKey : parsedFrom;
     let parsedPriority = null;
+    let parsedTime = "";
     let hasParsedMeta = false;
+
+    // Time token ("at 2pm", "at 14:30", "@9:30am", "2:30pm", "14:30")
+    text = text.replace(
+        /(?:^|\s)(?:at\s+|@)?(?:(\d{1,2})(?::(\d{2}))?\s*(am|pm)|(?:at\s+|@)(\d{1,2})(?::(\d{2}))?)(?=\s|$)/i,
+        (match, h12, m12, ampm, hAt, mAt) => {
+            if (ampm) {
+                let h = Number(h12);
+                const m = m12 !== undefined ? Number(m12) : 0;
+                if (h < 1 || h > 12 || m < 0 || m > 59) return match;
+                const lower = ampm.toLowerCase();
+                if (lower === "pm" && h !== 12) h += 12;
+                if (lower === "am" && h === 12) h = 0;
+                parsedTime = `${pad2(h)}:${pad2(m)}`;
+                hasParsedMeta = true;
+                return " ";
+            }
+            if (hAt !== undefined) {
+                const h = Number(hAt);
+                const m = mAt !== undefined ? Number(mAt) : 0;
+                if (h < 0 || h > 23 || m < 0 || m > 59) return match;
+                parsedTime = `${pad2(h)}:${pad2(m)}`;
+                hasParsedMeta = true;
+                return " ";
+            }
+            return match;
+        }
+    );
+
+    if (!parsedTime) {
+        text = text.replace(/(?:^|\s)([01]?\d|2[0-3]):([0-5]\d)(?=\s|$)/, (_, h24, m24) => {
+            parsedTime = `${pad2(Number(h24))}:${m24}`;
+            hasParsedMeta = true;
+            return " ";
+        });
+    }
 
     // Priority token (!high, !medium, !med, !low, p1, p2, p3)
     text = text.replace(/(?:^|\s)(?:!(high|medium|med|low)|p([123]))(?=\s|$)/i, (_, pWord, pNum) => {
@@ -156,6 +192,7 @@ export function parseQuickAdd(rawText, fallbackFromKey, fallbackToKey = fallback
         fromDate: parsedFrom,
         toDate: parsedTo,
         priority: parsedPriority,
+        time: parsedTime,
         hasParsedMeta
     };
 }

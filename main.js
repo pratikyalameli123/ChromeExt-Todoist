@@ -80,6 +80,7 @@ const dom = {
     composerFromDate: document.getElementById("composer-from-date"),
     composerToDate: document.getElementById("composer-to-date"),
     composerPriority: document.getElementById("composer-priority"),
+    composerTime: document.getElementById("composer-time"),
     toggleNotesBtn: document.getElementById("toggle-notes-btn"),
     cancelComposerBtn: document.getElementById("cancel-composer-btn"),
 
