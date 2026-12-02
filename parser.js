@@ -54,9 +54,21 @@ export function resolveDateToken(tokenStr, todayKey) {
         if (monthIdx !== undefined && dayNum >= 1 && dayNum <= 31) {
             const now = fromDateKey(todayKey);
             let year = now.getFullYear();
+            const isRealDay = (y, mIdx, dNum) => {
+                const probe = new Date(y, mIdx, dNum, 12, 0, 0, 0);
+                return probe.getFullYear() === y && probe.getMonth() === mIdx && probe.getDate() === dNum;
+            };
+            if (!isRealDay(year, monthIdx, dayNum)) {
+                if (monthIdx === 1 && dayNum === 29 && isRealDay(year + 1, monthIdx, dayNum)) {
+                    year += 1;
+                } else {
+                    return null;
+                }
+            }
             let candidate = `${year}-${pad2(monthIdx + 1)}-${pad2(dayNum)}`;
             if (candidate < todayKey) {
                 year += 1;
+                if (!isRealDay(year, monthIdx, dayNum)) return null;
                 candidate = `${year}-${pad2(monthIdx + 1)}-${pad2(dayNum)}`;
             }
             return candidate;

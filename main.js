@@ -1141,6 +1141,7 @@ function bindEvents() {
         dom.searchInput.value = "";
         dom.searchClear.classList.remove("is-visible");
         state.searchQuery = "";
+        state.searchFilters = { tag: "", priority: "", from: "", to: "" };
         tasksMod.renderTaskList();
         dom.searchInput.focus();
     });
@@ -1246,6 +1247,7 @@ function bindEvents() {
                 dom.searchInput.value = "";
                 dom.searchClear.classList.remove("is-visible");
                 state.searchQuery = "";
+                state.searchFilters = { tag: "", priority: "", from: "", to: "" };
                 tasksMod.renderTaskList();
                 return;
             }

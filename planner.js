@@ -310,7 +310,7 @@ export function createPlannerModule(ctx) {
         const cardsHtml = state.templates
             .map(
                 (tpl) => `
-            <div class="template-card" data-tpl-id="${tpl.id}">
+            <div class="template-card" data-tpl-id="${escapeHtml(tpl.id)}">
               <div class="template-info">
                 <span class="template-title">${escapeHtml(tpl.title)}</span>
                 <span class="template-meta">${tpl.steps.length} step${tpl.steps.length === 1 ? "" : "s"}</span>
@@ -390,7 +390,7 @@ export function createPlannerModule(ctx) {
                 const safeFrom = step.fromDate && step.fromDate >= todayKey ? step.fromDate : todayKey;
                 const safeTo = step.toDate && step.toDate >= safeFrom ? step.toDate : safeFrom;
                 return `
-              <div class="plan-step-row" data-step-id="${step.id}">
+              <div class="plan-step-row" data-step-id="${escapeHtml(step.id)}">
                 <span class="step-index">${index + 1}</span>
                 <input
                   class="step-title-input"
@@ -450,7 +450,7 @@ export function createPlannerModule(ctx) {
             .join("");
 
         dom.planEditorContainer.innerHTML = `
-          <div class="plan-editor" data-plan-id="${activePlan.id}">
+          <div class="plan-editor" data-plan-id="${escapeHtml(activePlan.id)}">
             <div class="plan-editor-header">
               <div class="plan-meta-inputs">
                 <input

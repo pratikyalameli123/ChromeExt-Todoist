@@ -14,6 +14,30 @@ const VALID_PRIORITIES = new Set(["low", "medium", "high"]);
 const VALID_REPEAT_TYPES = new Set(["none", "daily", "weekly", "monthly", "weekdays", "custom"]);
 const VALID_ACCENTS = new Set(["blue", "emerald", "violet", "amber", "rose", "slate"]);
 const VALID_SORT_MODES = new Set(["manual", "priority", "time", "title"]);
+const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
+const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype", "_originDate", "_isRepeatOccurrence"]);
+
+function isValidDateKey(key) {
+    if (typeof key !== "string" || !DATE_KEY_RE.test(key)) return false;
+    const [y, m, d] = key.split("-").map(Number);
+    const dt = new Date(y, m - 1, d, 12, 0, 0, 0);
+    return dt.getFullYear() === y && dt.getMonth() === m - 1 && dt.getDate() === d;
+}
+
+function sanitizeId(rawId, prefix) {
+    if (typeof rawId === "string" && SAFE_ID_RE.test(rawId)) return rawId;
+    return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+}
+
+function copySafeFields(rawObj) {
+    const out = {};
+    if (!rawObj || typeof rawObj !== "object" || Array.isArray(rawObj)) return out;
+    for (const [k, v] of Object.entries(rawObj)) {
+        if (FORBIDDEN_KEYS.has(k)) continue;
+        out[k] = v;
+    }
+    return out;
+}
 
 let memoryData = createEmptyDataset();
 let lastSerialized = "";
@@ -109,7 +133,7 @@ function sanitizeQuickLinks(rawLinks) {
         const url = normalizeQuickLinkUrl(item.url);
         if (!label || !url) continue;
         clean.push({
-            id: typeof item.id === "string" && item.id ? item.id : `ql_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            id: sanitizeId(item.id, "ql"),
             label: label.slice(0, 32),
             url
         });
@@ -121,7 +145,7 @@ function sanitizeDailyNotes(rawNotes) {
     const clean = {};
     if (!rawNotes || typeof rawNotes !== "object" || Array.isArray(rawNotes)) return clean;
     for (const [key, val] of Object.entries(rawNotes)) {
-        if (DATE_KEY_RE.test(key) && typeof val === "string" && val.trim()) {
+        if (isValidDateKey(key) && typeof val === "string" && val.trim()) {
             clean[key] = val;
         }
     }
@@ -129,7 +153,7 @@ function sanitizeDailyNotes(rawNotes) {
 }
 
 function sanitizeSettings(raw) {
-    const s = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+    const s = copySafeFields(raw);
     const work = Number(s.pomoWorkMinutes);
     const brk = Number(s.pomoBreakMinutes);
     return {
@@ -139,8 +163,8 @@ function sanitizeSettings(raw) {
         clock24h: Boolean(s.clock24h),
         defaultPriority: VALID_PRIORITIES.has(s.defaultPriority) ? s.defaultPriority : "medium",
         sortBy: VALID_SORT_MODES.has(s.sortBy) ? s.sortBy : "time",
-        lastBackupDate: typeof s.lastBackupDate === "string" && DATE_KEY_RE.test(s.lastBackupDate) ? s.lastBackupDate : "",
-        lastBackupReminderDate: typeof s.lastBackupReminderDate === "string" && DATE_KEY_RE.test(s.lastBackupReminderDate) ? s.lastBackupReminderDate : "",
+        lastBackupDate: isValidDateKey(s.lastBackupDate) ? s.lastBackupDate : "",
+        lastBackupReminderDate: isValidDateKey(s.lastBackupReminderDate) ? s.lastBackupReminderDate : "",
         onboardingDismissed: Boolean(s.onboardingDismissed),
         pomoWorkMinutes: Number.isFinite(work) && work >= 1 && work <= 120 ? Math.floor(work) : 25,
         pomoBreakMinutes: Number.isFinite(brk) && brk >= 1 && brk <= 60 ? Math.floor(brk) : 5,
@@ -157,7 +181,7 @@ function sanitizeSubtasks(rawList) {
         const title = typeof s.title === "string" ? s.title.trim() : "";
         if (!title) continue;
         clean.push({
-            id: typeof s.id === "string" && s.id ? s.id : `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            id: sanitizeId(s.id, "st"),
             title,
             done: Boolean(s.done)
         });
@@ -183,7 +207,7 @@ function sanitizeCompletedDates(rawMap) {
     const clean = {};
     if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return clean;
     for (const [k, v] of Object.entries(rawMap)) {
-        if (DATE_KEY_RE.test(k) && v) {
+        if (isValidDateKey(k) && v) {
             clean[k] = true;
         }
     }
@@ -209,10 +233,10 @@ function sanitizeTask(raw, fallbackDateKey = "") {
     const title = typeof raw.title === "string" ? raw.title.trim() : "";
     if (!title) return null;
 
-    const rawFrom = typeof raw.fromDate === "string" && DATE_KEY_RE.test(raw.fromDate)
+    const rawFrom = isValidDateKey(raw.fromDate)
         ? raw.fromDate
         : fallbackDateKey;
-    const rawTo = typeof raw.toDate === "string" && DATE_KEY_RE.test(raw.toDate)
+    const rawTo = isValidDateKey(raw.toDate)
         ? raw.toDate
         : rawFrom;
     const normalizedTo = rawFrom && rawTo && rawTo < rawFrom ? rawFrom : rawTo;
@@ -224,10 +248,10 @@ function sanitizeTask(raw, fallbackDateKey = "") {
     const completedDates = sanitizeCompletedDates(raw.completedDates);
     const tags = sanitizeTags(raw.tags);
 
-    // Preserve unknown extra fields
+    // Preserve unknown extra fields safely (no prototype keys or runtime flags)
     return {
-        ...raw,
-        id: typeof raw.id === "string" && raw.id ? raw.id : `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        ...copySafeFields(raw),
+        id: sanitizeId(raw.id, "t"),
         title,
         done: Boolean(raw.done),
         focused: Boolean(raw.focused),
@@ -239,11 +263,11 @@ function sanitizeTask(raw, fallbackDateKey = "") {
         pomoCount: Number.isFinite(Number(raw.pomoCount)) && Number(raw.pomoCount) > 0 ? Math.floor(Number(raw.pomoCount)) : 0,
         fromDate: rawFrom,
         toDate: normalizedTo,
-        rangeGroupId: typeof raw.rangeGroupId === "string" ? raw.rangeGroupId : "",
+        rangeGroupId: typeof raw.rangeGroupId === "string" && SAFE_ID_RE.test(raw.rangeGroupId) ? raw.rangeGroupId : "",
         notes: typeof raw.notes === "string" ? raw.notes : "",
         subtasks: sanitizeSubtasks(raw.subtasks),
-        planId: typeof raw.planId === "string" ? raw.planId : "",
-        stepId: typeof raw.stepId === "string" ? raw.stepId : ""
+        planId: typeof raw.planId === "string" && SAFE_ID_RE.test(raw.planId) ? raw.planId : "",
+        stepId: typeof raw.stepId === "string" && SAFE_ID_RE.test(raw.stepId) ? raw.stepId : ""
     };
 }
 
@@ -254,25 +278,25 @@ function sanitizePlan(raw) {
         ? raw.steps
             .filter((s) => s && typeof s === "object" && typeof s.title === "string")
             .map((s) => {
-                const legacyDate = typeof s.date === "string" && DATE_KEY_RE.test(s.date) ? s.date : "";
-                const fromDate = typeof s.fromDate === "string" && DATE_KEY_RE.test(s.fromDate)
+                const legacyDate = isValidDateKey(s.date) ? s.date : "";
+                const fromDate = isValidDateKey(s.fromDate)
                     ? s.fromDate
                     : legacyDate;
-                const rawTo = typeof s.toDate === "string" && DATE_KEY_RE.test(s.toDate)
+                const rawTo = isValidDateKey(s.toDate)
                     ? s.toDate
                     : fromDate;
                 const toDate = fromDate && rawTo && rawTo < fromDate ? fromDate : rawTo;
 
                 const linkedEntries = Array.isArray(s.linkedEntries)
                     ? s.linkedEntries
-                        .filter((e) => e && typeof e.taskId === "string" && e.taskId && typeof e.date === "string" && DATE_KEY_RE.test(e.date))
+                        .filter((e) => e && typeof e.taskId === "string" && SAFE_ID_RE.test(e.taskId) && isValidDateKey(e.date))
                         .map((e) => ({ taskId: e.taskId, date: e.date }))
-                    : (typeof s.linkedTaskId === "string" && s.linkedTaskId && typeof s.syncedDate === "string" && DATE_KEY_RE.test(s.syncedDate))
+                    : (typeof s.linkedTaskId === "string" && SAFE_ID_RE.test(s.linkedTaskId) && isValidDateKey(s.syncedDate))
                         ? [{ taskId: s.linkedTaskId, date: s.syncedDate }]
                         : [];
 
                 return {
-                    id: typeof s.id === "string" && s.id ? s.id : `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    id: sanitizeId(s.id, "s"),
                     title: s.title.trim(),
                     fromDate,
                     toDate,
@@ -283,7 +307,7 @@ function sanitizePlan(raw) {
         : [];
 
     return {
-        id: typeof raw.id === "string" && raw.id ? raw.id : `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        id: sanitizeId(raw.id, "p"),
         title: title || "Untitled Plan",
         description: typeof raw.description === "string" ? raw.description : "",
         steps
@@ -307,7 +331,7 @@ function sanitizeTemplate(raw) {
         : [];
 
     return {
-        id: typeof raw.id === "string" && raw.id ? raw.id : `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        id: sanitizeId(raw.id, "tpl"),
         title,
         description: typeof raw.description === "string" ? raw.description : "",
         steps
@@ -320,7 +344,7 @@ function sanitizeTasksMap(rawTasks) {
         return cleanTasks;
     }
     for (const [key, list] of Object.entries(rawTasks)) {
-        if (!DATE_KEY_RE.test(key) || !Array.isArray(list)) continue;
+        if (!isValidDateKey(key) || !Array.isArray(list)) continue;
         const sanitizedList = list.map((item) => sanitizeTask(item, key)).filter(Boolean);
         if (sanitizedList.length > 0) {
             cleanTasks[key] = sanitizedList;

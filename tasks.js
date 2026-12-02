@@ -649,8 +649,10 @@ export function createTasksModule(ctx) {
             const currentFrom = task.fromDate || dateKey;
             const currentTo = task.toDate && task.toDate >= currentFrom ? task.toDate : currentFrom;
             const minDateAttr = currentFrom >= todayKey ? `min="${todayKey}"` : "";
+            const safeTaskId = escapeHtml(task.id);
+            const safeDateKey = escapeHtml(dateKey);
             li.innerHTML = `
-            <form class="task-edit-form" data-id="${task.id}" data-date="${dateKey}">
+            <form class="task-edit-form" data-id="${safeTaskId}" data-date="${safeDateKey}">
               <input class="edit-title-input" name="title" type="text" value="${escapeHtml(task.title)}" required>
               <textarea class="edit-notes-input" name="notes" placeholder="Notes (optional)">${escapeHtml(task.notes || "")}</textarea>
               <div class="composer-meta-row">
@@ -746,13 +748,16 @@ export function createTasksModule(ctx) {
             );
         }
 
+        const safeTaskId = escapeHtml(task.id);
+        const safeDateKey = escapeHtml(dateKey);
+        const prio = task.priority || "medium";
         const subtasksHtml = isSubtasksOpen
             ? `
             <div class="subtasks-wrap">
               ${subtasks
                 .map(
                     (st) => `
-                <div class="subtask-row${st.done ? " is-done" : ""}" data-subtask-id="${st.id}">
+                <div class="subtask-row${st.done ? " is-done" : ""}" data-subtask-id="${escapeHtml(st.id)}">
                   <button class="subtask-check-btn" type="button" data-action="toggle-subtask" aria-label="${st.done ? "Mark subtask incomplete" : "Mark subtask complete"}">
                     ${st.done
                             ? `<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`
@@ -778,8 +783,8 @@ export function createTasksModule(ctx) {
                 <input
                   class="subtask-add-input"
                   type="text"
-                  data-task-id="${task.id}"
-                  data-date="${dateKey}"
+                  data-task-id="${safeTaskId}"
+                  data-date="${safeDateKey}"
                   placeholder="Add subtask and press Enter..."
                 >
               </div>
@@ -806,7 +811,7 @@ export function createTasksModule(ctx) {
           </button>
           <div class="task-body">
             <div class="task-top-line">
-              <span class="prio-dot" data-priority="${task.priority}" title="${task.priority[0].toUpperCase() + task.priority.slice(1)} priority"></span>
+              <span class="prio-dot" data-priority="${escapeHtml(prio)}" title="${escapeHtml(prio[0].toUpperCase() + prio.slice(1))} priority"></span>
               <span class="task-title">${escapeHtml(task.title)}</span>
               ${badges.length ? `<span class="task-badges">${badges.join("")}</span>` : ""}
             </div>
@@ -1726,6 +1731,7 @@ export function createTasksModule(ctx) {
             const targetLi = e.target.closest(".task-item");
             const draggedId = state.draggedTaskId;
             state.draggedTaskId = null;
+            state.draggedTaskDate = null;
 
             if (!targetLi || targetLi.dataset.id === draggedId) {
                 renderTaskList();
@@ -1735,7 +1741,10 @@ export function createTasksModule(ctx) {
             const list = [...getStoredTasksForDate(state.selectedDate)];
             const fromIdx = list.findIndex((t) => t.id === draggedId);
             const toIdx = list.findIndex((t) => t.id === targetLi.dataset.id);
-            if (fromIdx === -1 || toIdx === -1) return;
+            if (fromIdx === -1 || toIdx === -1) {
+                renderTaskList();
+                return;
+            }
 
             const [moved] = list.splice(fromIdx, 1);
             list.splice(toIdx, 0, moved);
@@ -1910,7 +1919,17 @@ export function createTasksModule(ctx) {
     }
 
     function incrementTaskPomo(taskId, originDate) {
-        const loc = findTaskSource(taskId, originDate);
+        let loc = findTaskSource(taskId, originDate);
+        if (!loc) {
+            for (const dKey of getAllDateKeys()) {
+                const list = getStoredTasksForDate(dKey);
+                const idx = list.findIndex((t) => t.id === taskId);
+                if (idx !== -1) {
+                    loc = { list, idx, task: list[idx], originDate: dKey };
+                    break;
+                }
+            }
+        }
         if (!loc) return;
         loc.task.pomoCount = (Number(loc.task.pomoCount) || 0) + 1;
         ctx.scheduleSave();
