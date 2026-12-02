@@ -222,21 +222,46 @@ const ExtensionBridge = {
         dom.saveTabBtn.hidden = false;
         dom.saveTabBtn.addEventListener("click", () => {
             try {
-                chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+                chrome.tabs.query({ currentWindow: true }, (tabs) => {
                     if (chrome.runtime && chrome.runtime.lastError) {
                         showToast("Unable to access browser tab.");
                         return;
                     }
-                    const activeTab = Array.isArray(tabs) ? tabs[0] : null;
-                    if (!activeTab) {
-                        showToast("No active browser tab found to save.");
+                    const list = Array.isArray(tabs) ? tabs : [];
+                    const isInternalUrl = (u) => {
+                        if (!u || typeof u !== "string") return false;
+                        return (
+                            u.startsWith("chrome://") ||
+                            u.startsWith("brave://") ||
+                            u.startsWith("edge://") ||
+                            u.startsWith("about:") ||
+                            u.startsWith("chrome-extension://")
+                        );
+                    };
+
+                    const candidates = list.filter((t) => {
+                        if (!t) return false;
+                        if (t.url && isInternalUrl(t.url)) return false;
+                        if (!t.url && t.active) return false;
+                        return Boolean(t.title || t.url);
+                    });
+
+                    // Prefer active webpage tab; otherwise most recently accessed webpage tab in window
+                    candidates.sort((a, b) => {
+                        if (Boolean(b.active) !== Boolean(a.active)) return b.active ? 1 : -1;
+                        return (Number(b.lastAccessed) || 0) - (Number(a.lastAccessed) || 0);
+                    });
+
+                    const targetTab = candidates[0] || null;
+                    if (!targetTab) {
+                        showToast("No open webpage tab found to save.");
                         return;
                     }
-                    const rawUrl = typeof activeTab.url === "string" ? activeTab.url : "";
-                    const rawTitle = typeof activeTab.title === "string" ? activeTab.title.trim() : "";
+                    const rawUrl = typeof targetTab.url === "string" ? targetTab.url : "";
+                    const rawTitle = typeof targetTab.title === "string" ? targetTab.title.trim() : "";
                     const title = rawTitle || rawUrl;
                     if (!title) {
-                        showToast("No active webpage tab found to save.");
+                        showToast("No open webpage tab found to save.");
                         return;
                     }
 

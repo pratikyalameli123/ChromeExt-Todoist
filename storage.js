@@ -25,35 +25,52 @@ function hasChromeStorage() {
 
 const adapter = {
     async get(key) {
-        if (!hasChromeStorage()) return null;
-        const result = await chrome.storage.local.get(key);
-        return result && Object.prototype.hasOwnProperty.call(result, key) ? result[key] : null;
+        if (hasChromeStorage()) {
+            const result = await chrome.storage.local.get(key);
+            return result && Object.prototype.hasOwnProperty.call(result, key) ? result[key] : null;
+        }
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
     },
     async set(key, value) {
-        if (!hasChromeStorage()) return;
         const serialized = JSON.stringify(value);
         lastSerialized = serialized;
         recentLocalWrites.add(serialized);
         const timer = setTimeout(() => recentLocalWrites.delete(serialized), 2000);
         if (typeof timer.unref === "function") timer.unref();
-        await chrome.storage.local.set({ [key]: value });
+
+        if (hasChromeStorage()) {
+            await chrome.storage.local.set({ [key]: value });
+            return;
+        }
+        localStorage.setItem(key, serialized);
     },
     onChanged(listener) {
-        if (typeof chrome === "undefined" || !chrome.storage || !chrome.storage.onChanged) {
-            return () => {};
+        if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
+            const handler = (changes, areaName) => {
+                if (areaName !== "local") return;
+                const change = changes[STORAGE_KEY];
+                if (!change) return;
+                const incomingSerialized = change.newValue !== undefined ? JSON.stringify(change.newValue) : "";
+                if (incomingSerialized && (incomingSerialized === lastSerialized || recentLocalWrites.has(incomingSerialized))) {
+                    return;
+                }
+                listener();
+            };
+            chrome.storage.onChanged.addListener(handler);
+            return () => chrome.storage.onChanged.removeListener(handler);
         }
-        const handler = (changes, areaName) => {
-            if (areaName !== "local") return;
-            const change = changes[STORAGE_KEY];
-            if (!change) return;
-            const incomingSerialized = change.newValue !== undefined ? JSON.stringify(change.newValue) : "";
-            if (incomingSerialized && (incomingSerialized === lastSerialized || recentLocalWrites.has(incomingSerialized))) {
+
+        const handler = (event) => {
+            if (event.storageArea !== localStorage) return;
+            if (event.key !== STORAGE_KEY) return;
+            if (event.newValue !== null && (event.newValue === lastSerialized || recentLocalWrites.has(event.newValue))) {
                 return;
             }
             listener();
         };
-        chrome.storage.onChanged.addListener(handler);
-        return () => chrome.storage.onChanged.removeListener(handler);
+        window.addEventListener("storage", handler);
+        return () => window.removeEventListener("storage", handler);
     }
 };
 
