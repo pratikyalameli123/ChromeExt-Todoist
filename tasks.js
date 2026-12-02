@@ -362,7 +362,36 @@ export function createTasksModule(ctx) {
 
     /* -------------------- Rendering: Left Task Pane -------------------- */
 
+    function getOverdueSummary() {
+        const todayKey = getTodayKey();
+        let count = 0;
+        let earliestDate = "";
+        for (const dKey of getAllDateKeys()) {
+            if (dKey >= todayKey) break;
+            const list = getStoredTasksForDate(dKey);
+            for (const t of list) {
+                if (!t.done && !isRepeatingTask(t)) {
+                    count++;
+                    if (!earliestDate) earliestDate = dKey;
+                }
+            }
+        }
+        return { count, earliestDate };
+    }
+
+    function updateOverdueBanner() {
+        if (!dom.overdueBanner) return;
+        const { count } = getOverdueSummary();
+        if (count === 0) {
+            dom.overdueBanner.hidden = true;
+            return;
+        }
+        dom.overdueBanner.hidden = false;
+        dom.overdueBannerText.textContent = `${count} overdue task${count === 1 ? "" : "s"} from earlier dates`;
+    }
+
     function updateHeaderAndProgress() {
+        updateOverdueBanner();
         const todayKey = getTodayKey();
         const isSearching = state.searchQuery.trim().length > 0;
         const isPastDate = !isSearching && state.selectedDate < todayKey;
@@ -1382,6 +1411,24 @@ export function createTasksModule(ctx) {
             ctx.selectDate(todayKey);
             ctx.showToast(`Moved ${unfinished.length} unfinished task${unfinished.length > 1 ? "s" : ""} to Today.`);
         });
+
+        if (dom.overdueViewBtn) {
+            dom.overdueViewBtn.addEventListener("click", () => {
+                const { earliestDate } = getOverdueSummary();
+                if (earliestDate) ctx.selectDate(earliestDate);
+            });
+        }
+
+        if (dom.overdueMoveBtn) {
+            dom.overdueMoveBtn.addEventListener("click", () => {
+                const todayKey = getTodayKey();
+                const moved = rolloverUnfinishedPastTasks(todayKey);
+                if (moved.length === 0) return;
+                ctx.renderCalendar();
+                ctx.selectDate(todayKey);
+                ctx.showToast(`Moved ${moved.length} overdue task${moved.length === 1 ? "" : "s"} to Today.`);
+            });
+        }
     }
 
     return {

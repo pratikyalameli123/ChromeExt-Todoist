@@ -2161,3 +2161,38 @@ textarea:focus-visible {
 .btn-clear-completed {
     font-size: 0.78rem;
 }
+
+.overdue-banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    margin-bottom: 14px;
+    border-radius: var(--radius-md);
+    border: 1px solid rgba(239, 68, 68, 0.25);
+    background: var(--danger-soft);
+    font-size: 0.82rem;
+}
+
+.overdue-banner[hidden] {
+    display: none;
+}
+
+.overdue-banner-text {
+    color: var(--danger);
+    font-weight: 500;
+}
+
+.overdue-banner-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.btn-overdue-move {
+    height: 26px;
+    padding: 0 10px;
+    font-size: 0.75rem;
+}

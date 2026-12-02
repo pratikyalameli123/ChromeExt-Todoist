@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- **Overdue Banner**: Displays an overdue banner at the top of the task pane whenever unfinished tasks exist on past dates, with "View" and "Move all to Today" actions.
 - **Clear Completed**: Added a "Clear completed" button in the tasks toolbar with Undo support.
 - **Tags & Categories (v4)**: Task tags with colored dots, `#tag` quick-add parsing, clickable tag badges, and a tag filter bar (`storage.js` v4 migration).
 - **Repeat Tasks (v3)**: Store a single repeating task (`daily`, `weekly`, `monthly`, `weekdays`, `custom` days) with parser support (`daily`, `weekdays`, `weekly`, `monthly`), generating occurrences on the fly and tracking completion per date via `completedDates` (`storage.js` v3 migration).

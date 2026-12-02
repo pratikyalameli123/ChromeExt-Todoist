@@ -120,6 +120,14 @@
         <main id="tasks-view" class="workspace">
             <!-- Left: Selected Date To-Do List -->
             <section class="tasks-pane" aria-label="Tasks for selected date">
+                <div id="overdue-banner" class="overdue-banner" role="region" aria-label="Overdue tasks" hidden>
+                    <span id="overdue-banner-text" class="overdue-banner-text"></span>
+                    <div class="overdue-banner-actions">
+                        <button id="overdue-view-btn" class="btn-ghost btn-ghost-xs" type="button">View</button>
+                        <button id="overdue-move-btn" class="btn-solid-sm btn-overdue-move" type="button">Move all to Today</button>
+                    </div>
+                </div>
+
                 <div class="day-header">
                     <div class="day-title-group">
                         <span id="selected-date-subtitle" class="day-eyebrow">Today</span>

@@ -61,6 +61,10 @@ const dom = {
 
     selectedDateSubtitle: document.getElementById("selected-date-subtitle"),
     selectedDateHeading: document.getElementById("selected-date-heading"),
+    overdueBanner: document.getElementById("overdue-banner"),
+    overdueBannerText: document.getElementById("overdue-banner-text"),
+    overdueViewBtn: document.getElementById("overdue-view-btn"),
+    overdueMoveBtn: document.getElementById("overdue-move-btn"),
     moveUnfinishedBtn: document.getElementById("move-unfinished-btn"),
     moveUnfinishedLabel: document.getElementById("move-unfinished-label"),
 
