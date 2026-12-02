@@ -2196,3 +2196,54 @@ textarea:focus-visible {
     padding: 0 10px;
     font-size: 0.75rem;
 }
+
+.task-action-menu-wrap {
+    position: relative;
+    display: inline-flex;
+}
+
+.snooze-popover {
+    position: absolute;
+    top: calc(100% + 4px);
+    right: 0;
+    z-index: 30;
+    min-width: 132px;
+    padding: 4px;
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-float);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.snooze-popover[hidden] {
+    display: none;
+}
+
+.snooze-option-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 6px 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.76rem;
+    text-align: left;
+    cursor: pointer;
+    transition: background var(--ease);
+}
+
+.snooze-option-btn:hover {
+    background: var(--surface-subtle);
+}
+
+.snooze-option-hint {
+    color: var(--text-faint);
+    font-size: 0.7rem;
+}

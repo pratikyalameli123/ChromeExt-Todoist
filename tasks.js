@@ -679,6 +679,25 @@ export function createTasksModule(ctx) {
                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
               </svg>
             </button>
+            ${!isRepeatingTask(task) && !task.done ? `
+            <div class="task-action-menu-wrap">
+              <button class="row-action-btn" type="button" data-action="toggle-snooze" aria-label="Snooze task" title="Snooze">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="9"></circle>
+                  <polyline points="12 7 12 12 15 14"></polyline>
+                </svg>
+              </button>
+              <div class="snooze-popover" hidden>
+                <button type="button" class="snooze-option-btn" data-action="snooze-tomorrow">
+                  <span>Tomorrow</span>
+                  <span class="snooze-option-hint">+1d</span>
+                </button>
+                <button type="button" class="snooze-option-btn" data-action="snooze-next-week">
+                  <span>Next week</span>
+                  <span class="snooze-option-hint">+7d</span>
+                </button>
+              </div>
+            </div>` : ""}
             <button class="row-action-btn is-danger" type="button" data-action="delete" aria-label="Delete task" title="Delete">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="3 6 5 6 21 6"></polyline>
@@ -1152,6 +1171,54 @@ export function createTasksModule(ctx) {
                 return;
             }
 
+            if (action === "toggle-snooze") {
+                const wrap = actionBtn.closest(".task-action-menu-wrap");
+                const popover = wrap ? wrap.querySelector(".snooze-popover") : null;
+                if (!popover) return;
+                const willOpen = popover.hidden;
+                for (const p of dom.taskList.querySelectorAll(".snooze-popover")) {
+                    p.hidden = true;
+                }
+                popover.hidden = !willOpen;
+                return;
+            }
+
+            if (action === "snooze-tomorrow" || action === "snooze-next-week") {
+                if (isRepeatingTask(sourceTask)) return;
+                const todayKey = getTodayKey();
+                const baseKey = originDate > todayKey ? originDate : todayKey;
+                const delta = action === "snooze-tomorrow" ? 1 : 7;
+                const targetDate = addDays(baseKey, delta);
+                const label = action === "snooze-tomorrow" ? "Tomorrow" : "Next week";
+
+                const [moved] = list.splice(idx, 1);
+                setTasksForDate(originDate, list);
+                const movedCopy = {
+                    ...moved,
+                    fromDate: targetDate,
+                    toDate: targetDate,
+                    rangeGroupId: ""
+                };
+                setTasksForDate(targetDate, [...getStoredTasksForDate(targetDate), movedCopy]);
+                ctx.scheduleSave();
+                renderTaskList();
+                ctx.updateCalendarDayIndicator(originDate);
+                ctx.updateCalendarDayIndicator(targetDate);
+
+                ctx.showToast(`Snoozed "${moved.title}" to ${label} (${formatShortDate(targetDate)}).`, () => {
+                    setTasksForDate(targetDate, getStoredTasksForDate(targetDate).filter((t) => t.id !== movedCopy.id));
+                    const restored = [...getStoredTasksForDate(originDate)];
+                    restored.splice(Math.min(idx, restored.length), 0, moved);
+                    setTasksForDate(originDate, restored);
+                    ctx.scheduleSave();
+                    renderTaskList();
+                    ctx.updateCalendarDayIndicator(originDate);
+                    ctx.updateCalendarDayIndicator(targetDate);
+                    ctx.dismissToast();
+                });
+                return;
+            }
+
             if (action === "delete") {
                 const wasRepeating = isRepeatingTask(sourceTask);
                 const [removed] = list.splice(idx, 1);
@@ -1429,6 +1496,14 @@ export function createTasksModule(ctx) {
                 ctx.showToast(`Moved ${moved.length} overdue task${moved.length === 1 ? "" : "s"} to Today.`);
             });
         }
+
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest(".task-action-menu-wrap")) {
+                for (const p of dom.taskList.querySelectorAll(".snooze-popover")) {
+                    p.hidden = true;
+                }
+            }
+        });
     }
 
     return {
