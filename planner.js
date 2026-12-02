@@ -12,9 +12,27 @@ import {
     escapeHtml
 } from "./dates.js";
 import { parseQuickAdd } from "./parser.js";
+import { buildPlannerPrompt, parsePlannerImport } from "./planner-import.js";
 
 export function createPlannerModule(ctx) {
     const { state, dom } = ctx;
+    let pendingImportResult = null;
+    let lastFocusedBeforeImport = null;
+    let importCloseTimer = null;
+
+    function prefersReducedMotion() {
+        return typeof window !== "undefined"
+            && typeof window.matchMedia === "function"
+            && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    function isImportModalOpen() {
+        return Boolean(
+            dom.importPlanModalBackdrop
+            && !dom.importPlanModalBackdrop.hidden
+            && !dom.importPlanModalBackdrop.classList.contains("is-closing")
+        );
+    }
 
     function updateNavBadge() {
         const count = state.plans.length;
@@ -535,8 +553,260 @@ export function createPlannerModule(ctx) {
         `;
     }
 
+    function clearImportError() {
+        if (!dom.importPlanError) return;
+        dom.importPlanError.textContent = "";
+        dom.importPlanError.hidden = true;
+    }
+
+    function showImportError(message) {
+        if (!dom.importPlanError) return;
+        dom.importPlanError.textContent = message;
+        dom.importPlanError.hidden = false;
+    }
+
+    function getFocusableImportElements() {
+        if (!dom.importPlanDialog) return [];
+        const candidates = dom.importPlanDialog.querySelectorAll(
+            'button:not([disabled]):not([hidden]), textarea:not([disabled]):not([hidden]), input:not([type="hidden"]):not([disabled]):not([hidden]), [tabindex]:not([tabindex="-1"])'
+        );
+        return Array.from(candidates).filter((el) => el.offsetParent !== null);
+    }
+
+    function openImportModal() {
+        if (!dom.importPlanModalBackdrop) return;
+        clearTimeout(importCloseTimer);
+        importCloseTimer = null;
+        dom.importPlanModalBackdrop.classList.remove("is-closing");
+        lastFocusedBeforeImport = document.activeElement instanceof HTMLElement
+            ? document.activeElement
+            : dom.importPlanBtn;
+        pendingImportResult = null;
+        dom.importPlanPromptPreview.value = buildPlannerPrompt();
+        dom.importPlanJsonInput.value = "";
+        dom.importPlanFileInput.value = "";
+        dom.importPlanFileName.textContent = "";
+        dom.importPlanFileName.hidden = true;
+        clearImportError();
+        dom.importPlanWarning.textContent = "";
+        dom.importPlanWarning.hidden = true;
+        dom.importPlanPreviewList.replaceChildren();
+        dom.importPlanStepsPanel.hidden = false;
+        dom.importPlanPreviewPanel.hidden = true;
+        dom.importPlanModalBackdrop.hidden = false;
+        if (!prefersReducedMotion()) {
+            void dom.importPlanModalBackdrop.offsetWidth;
+        }
+        dom.importPlanModalBackdrop.classList.add("is-open");
+        if (dom.importPlanCopyPromptBtn) {
+            dom.importPlanCopyPromptBtn.focus();
+        }
+    }
+
+    function closeImportModal() {
+        if (!isImportModalOpen()) return;
+        pendingImportResult = null;
+        dom.importPlanModalBackdrop.classList.remove("is-open");
+        if (lastFocusedBeforeImport && document.contains(lastFocusedBeforeImport)) {
+            lastFocusedBeforeImport.focus();
+        } else if (dom.importPlanBtn) {
+            dom.importPlanBtn.focus();
+        }
+        lastFocusedBeforeImport = null;
+
+        if (prefersReducedMotion()) {
+            dom.importPlanModalBackdrop.classList.remove("is-closing");
+            dom.importPlanModalBackdrop.hidden = true;
+            return;
+        }
+
+        dom.importPlanModalBackdrop.classList.add("is-closing");
+        clearTimeout(importCloseTimer);
+        importCloseTimer = setTimeout(() => {
+            dom.importPlanModalBackdrop.hidden = true;
+            dom.importPlanModalBackdrop.classList.remove("is-closing");
+            importCloseTimer = null;
+        }, 200);
+    }
+
+    function showImportPreview(result) {
+        pendingImportResult = result;
+        const planCount = result.plans.length;
+        const stepCount = result.totalSteps;
+        dom.importPlanSummary.textContent =
+            `Found ${planCount} plan${planCount === 1 ? "" : "s"} and ${stepCount} step${stepCount === 1 ? "" : "s"}`;
+
+        if (result.warnings && result.warnings.length > 0) {
+            dom.importPlanWarning.textContent = result.warnings.join(" ");
+            dom.importPlanWarning.hidden = false;
+        } else {
+            dom.importPlanWarning.textContent = "";
+            dom.importPlanWarning.hidden = true;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (const plan of result.plans) {
+            const li = document.createElement("li");
+            li.className = "import-plan-preview-item";
+
+            const titleSpan = document.createElement("span");
+            titleSpan.className = "import-plan-preview-title";
+            titleSpan.textContent = plan.title;
+
+            const metaSpan = document.createElement("span");
+            metaSpan.className = "import-plan-preview-meta";
+            metaSpan.textContent = `${plan.steps.length} step${plan.steps.length === 1 ? "" : "s"}`;
+
+            li.appendChild(titleSpan);
+            li.appendChild(metaSpan);
+            frag.appendChild(li);
+        }
+        dom.importPlanPreviewList.replaceChildren(frag);
+        dom.importPlanStepsPanel.hidden = true;
+        dom.importPlanPreviewPanel.hidden = false;
+        if (dom.importPlanConfirmBtn) {
+            dom.importPlanConfirmBtn.focus();
+        }
+    }
+
+    function commitPendingImport() {
+        if (!pendingImportResult || !pendingImportResult.plans || pendingImportResult.plans.length === 0) return;
+        const importedPlans = pendingImportResult.plans;
+        const importedIds = new Set(importedPlans.map((p) => p.id));
+        const prevActivePlanId = state.activePlanId;
+
+        state.plans = [...importedPlans, ...state.plans];
+        state.activePlanId = importedPlans[0].id;
+        ctx.scheduleSave();
+        updateNavBadge();
+        renderPlanner();
+        closeImportModal();
+
+        const count = importedPlans.length;
+        ctx.showToast(
+            `Imported ${count} plan${count === 1 ? "" : "s"}`,
+            () => {
+                state.plans = state.plans.filter((p) => !importedIds.has(p.id));
+                if (importedIds.has(state.activePlanId)) {
+                    state.activePlanId = state.plans.some((p) => p.id === prevActivePlanId)
+                        ? prevActivePlanId
+                        : (state.plans.length > 0 ? state.plans[0].id : null);
+                }
+                ctx.scheduleSave();
+                updateNavBadge();
+                renderPlanner();
+                ctx.dismissToast();
+            }
+        );
+    }
+
     function bindPlannerEvents() {
         dom.newPlanBtn.addEventListener("click", createNewPlan);
+
+        if (dom.importPlanBtn && dom.importPlanModalBackdrop) {
+            dom.importPlanBtn.addEventListener("click", openImportModal);
+            dom.importPlanCloseBtn.addEventListener("click", closeImportModal);
+            dom.importPlanCancelStepBtn.addEventListener("click", closeImportModal);
+            dom.importPlanCancelBtn.addEventListener("click", closeImportModal);
+
+            dom.importPlanModalBackdrop.addEventListener("click", (e) => {
+                if (e.target === dom.importPlanModalBackdrop) {
+                    closeImportModal();
+                }
+            });
+
+            dom.importPlanModalBackdrop.addEventListener("keydown", (e) => {
+                if (e.key !== "Tab") return;
+                const focusables = getFocusableImportElements();
+                if (focusables.length === 0) {
+                    e.preventDefault();
+                    return;
+                }
+                const first = focusables[0];
+                const last = focusables[focusables.length - 1];
+                if (!dom.importPlanDialog.contains(document.activeElement)) {
+                    e.preventDefault();
+                    first.focus();
+                    return;
+                }
+                if (e.shiftKey && document.activeElement === first) {
+                    e.preventDefault();
+                    last.focus();
+                } else if (!e.shiftKey && document.activeElement === last) {
+                    e.preventDefault();
+                    first.focus();
+                }
+            });
+
+            dom.importPlanCopyPromptBtn.addEventListener("click", async () => {
+                const promptText = buildPlannerPrompt();
+                dom.importPlanPromptPreview.value = promptText;
+                try {
+                    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                        await navigator.clipboard.writeText(promptText);
+                        ctx.showToast("Prompt copied");
+                        return;
+                    }
+                } catch (_) {
+                    // Fall through to manual copy hint
+                }
+                dom.importPlanPromptPreview.focus();
+                dom.importPlanPromptPreview.select();
+                ctx.showToast("Prompt selected — press Ctrl+C to copy");
+            });
+
+            dom.importPlanUploadBtn.addEventListener("click", () => {
+                dom.importPlanFileInput.value = "";
+                dom.importPlanFileInput.click();
+            });
+
+            dom.importPlanFileInput.addEventListener("change", () => {
+                const file = dom.importPlanFileInput.files && dom.importPlanFileInput.files[0];
+                if (!file) return;
+                if (!/\.(json|txt)$/i.test(file.name)) {
+                    showImportError("Please choose a .json or .txt file.");
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const text = typeof reader.result === "string" ? reader.result : "";
+                    dom.importPlanJsonInput.value = text;
+                    dom.importPlanFileName.textContent = file.name;
+                    dom.importPlanFileName.hidden = false;
+                    clearImportError();
+                    dom.importPlanSubmitBtn.focus();
+                };
+                reader.onerror = () => {
+                    showImportError("Unable to read the selected file.");
+                };
+                reader.readAsText(file);
+            });
+
+            dom.importPlanJsonInput.addEventListener("input", () => {
+                if (!dom.importPlanError.hidden) {
+                    clearImportError();
+                }
+            });
+
+            dom.importPlanSubmitBtn.addEventListener("click", () => {
+                const result = parsePlannerImport(dom.importPlanJsonInput.value);
+                if (!result.ok) {
+                    showImportError(result.error);
+                    return;
+                }
+                clearImportError();
+                showImportPreview(result);
+            });
+
+            dom.importPlanBackBtn.addEventListener("click", () => {
+                pendingImportResult = null;
+                dom.importPlanPreviewPanel.hidden = true;
+                dom.importPlanStepsPanel.hidden = false;
+                dom.importPlanJsonInput.focus();
+            });
+
+            dom.importPlanConfirmBtn.addEventListener("click", commitPendingImport);
+        }
 
         dom.plansList.addEventListener("click", (e) => {
             const card = e.target.closest(".plan-card");
@@ -770,6 +1040,8 @@ export function createPlannerModule(ctx) {
         getStarterTemplates,
         renderTemplatesSidebar,
         renderPlanner,
-        bindPlannerEvents
+        bindPlannerEvents,
+        isImportModalOpen,
+        closeImportModal
     };
 }

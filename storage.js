@@ -443,6 +443,8 @@ function onExternalChange(callback) {
     });
 }
 
+export { sanitizePlan };
+
 export const Storage = Object.freeze({
     load,
     save,

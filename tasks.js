@@ -186,6 +186,23 @@ export function createTasksModule(ctx) {
     let cachedRevision = -1;
     let cachedRepeating = [];
     let lastTagBarSig = null;
+    const enteringTaskIds = new Set();
+
+    function prefersReducedMotion() {
+        return typeof window !== "undefined"
+            && typeof window.matchMedia === "function"
+            && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    }
+
+    function applyEnterAnimationIfMarked(li, taskId) {
+        if (!enteringTaskIds.has(taskId)) return;
+        enteringTaskIds.delete(taskId);
+        if (prefersReducedMotion()) return;
+        li.classList.add("is-entering");
+        li.addEventListener("animationend", () => {
+            li.classList.remove("is-entering");
+        }, { once: true });
+    }
 
     function invalidateTaskCache() {
         tasksRevision += 1;
@@ -1160,7 +1177,9 @@ export function createTasksModule(ctx) {
 
             for (const entry of matchingAll) {
                 if (!matchesCurrentFilter(entry.task)) continue;
-                frag.appendChild(buildTaskItemElement(entry.task, entry.dateKey, true));
+                const row = buildTaskItemElement(entry.task, entry.dateKey, true);
+                applyEnterAnimationIfMarked(row, entry.task.id);
+                frag.appendChild(row);
                 renderedCount++;
             }
         } else {
@@ -1178,7 +1197,9 @@ export function createTasksModule(ctx) {
                 frag.appendChild(focusHeader);
 
                 for (const task of pinnedTasks) {
-                    frag.appendChild(buildTaskItemElement(task, state.selectedDate, false));
+                    const row = buildTaskItemElement(task, state.selectedDate, false);
+                    applyEnterAnimationIfMarked(row, task.id);
+                    frag.appendChild(row);
                     renderedCount++;
                 }
 
@@ -1191,11 +1212,14 @@ export function createTasksModule(ctx) {
             }
 
             for (const task of regularTasks) {
-                frag.appendChild(buildTaskItemElement(task, state.selectedDate, false));
+                const row = buildTaskItemElement(task, state.selectedDate, false);
+                applyEnterAnimationIfMarked(row, task.id);
+                frag.appendChild(row);
                 renderedCount++;
             }
         }
 
+        enteringTaskIds.clear();
         dom.taskList.replaceChildren(frag);
         dom.emptyState.hidden = renderedCount > 0;
         if (renderedCount === 0) {
@@ -1429,6 +1453,12 @@ export function createTasksModule(ctx) {
                 notes
             });
 
+            for (const entry of createdEntries) {
+                if (entry.task && entry.task.id) {
+                    enteringTaskIds.add(entry.task.id);
+                }
+            }
+
             closeComposer();
 
             if (finalRepeat && finalRepeat.type !== "none") {
@@ -1506,6 +1536,9 @@ export function createTasksModule(ctx) {
                 if (state.filter === "all") {
                     li.classList.toggle("is-done", nextDone);
                     actionBtn.setAttribute("aria-label", nextDone ? "Mark as incomplete" : "Mark as complete");
+                    if (!state.searchQuery.trim()) {
+                        updateFilterCounts(getTasksForDate(state.selectedDate));
+                    }
                     updateHeaderAndProgress();
                 } else {
                     renderTaskList();
@@ -1583,6 +1616,7 @@ export function createTasksModule(ctx) {
                     toDate: targetDate
                 });
                 if (duplicated) {
+                    enteringTaskIds.add(duplicated.id);
                     renderTaskList();
                     ctx.updateCalendarDayIndicator(targetDate);
                     ctx.showToast(targetDate === dateKey ? "Duplicated task." : "Duplicated task to Today.");
@@ -1671,11 +1705,12 @@ export function createTasksModule(ctx) {
             }
 
             if (action === "delete") {
+                if (li.classList.contains("is-deleting")) return;
                 const wasRepeating = isRepeatingTask(sourceTask);
+                const wasFocused = Boolean(sourceTask.focused);
                 const [removed] = list.splice(idx, 1);
                 setTasksForDate(originDate, list);
                 ctx.scheduleSave();
-                renderTaskList();
                 if (wasRepeating) ctx.renderCalendar();
                 else ctx.updateCalendarDayIndicator(originDate);
 
@@ -1689,6 +1724,37 @@ export function createTasksModule(ctx) {
                     else ctx.updateCalendarDayIndicator(originDate);
                     ctx.dismissToast();
                 });
+
+                if (prefersReducedMotion() || state.editingTaskId === taskId) {
+                    renderTaskList();
+                    return;
+                }
+
+                if (!state.searchQuery.trim()) {
+                    updateFilterCounts(getTasksForDate(state.selectedDate));
+                }
+                updateHeaderAndProgress();
+                li.classList.add("is-deleting");
+
+                let finalized = false;
+                const finalizeDeleteDom = () => {
+                    if (finalized) return;
+                    finalized = true;
+                    if (li.isConnected) {
+                        li.remove();
+                    }
+                    const remainingRows = dom.taskList.querySelectorAll(".task-item");
+                    if (remainingRows.length === 0 || (wasFocused && !dom.taskList.querySelector(".task-item.is-focused"))) {
+                        renderTaskList();
+                    }
+                };
+
+                li.addEventListener("transitionend", (ev) => {
+                    if (ev.target === li && ev.propertyName === "opacity") {
+                        finalizeDeleteDom();
+                    }
+                }, { once: true });
+                setTimeout(finalizeDeleteDom, 170);
             }
         });
 

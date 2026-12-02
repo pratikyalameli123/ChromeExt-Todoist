@@ -51,9 +51,30 @@ const dom = {
     tasksView: document.getElementById("tasks-view"),
     plannerView: document.getElementById("planner-view"),
     newPlanBtn: document.getElementById("new-plan-btn"),
+    importPlanBtn: document.getElementById("import-plan-btn"),
     plansList: document.getElementById("plans-list"),
     templatesSection: document.getElementById("templates-section"),
     planEditorContainer: document.getElementById("plan-editor-container"),
+    importPlanModalBackdrop: document.getElementById("import-plan-modal-backdrop"),
+    importPlanDialog: document.getElementById("import-plan-dialog"),
+    importPlanCloseBtn: document.getElementById("import-plan-close-btn"),
+    importPlanStepsPanel: document.getElementById("import-plan-steps-panel"),
+    importPlanCopyPromptBtn: document.getElementById("import-plan-copy-prompt-btn"),
+    importPlanPromptPreview: document.getElementById("import-plan-prompt-preview"),
+    importPlanFileName: document.getElementById("import-plan-file-name"),
+    importPlanUploadBtn: document.getElementById("import-plan-upload-btn"),
+    importPlanFileInput: document.getElementById("import-plan-file-input"),
+    importPlanJsonInput: document.getElementById("import-plan-json-input"),
+    importPlanError: document.getElementById("import-plan-error"),
+    importPlanCancelStepBtn: document.getElementById("import-plan-cancel-step-btn"),
+    importPlanSubmitBtn: document.getElementById("import-plan-submit-btn"),
+    importPlanPreviewPanel: document.getElementById("import-plan-preview-panel"),
+    importPlanSummary: document.getElementById("import-plan-summary"),
+    importPlanWarning: document.getElementById("import-plan-warning"),
+    importPlanPreviewList: document.getElementById("import-plan-preview-list"),
+    importPlanBackBtn: document.getElementById("import-plan-back-btn"),
+    importPlanCancelBtn: document.getElementById("import-plan-cancel-btn"),
+    importPlanConfirmBtn: document.getElementById("import-plan-confirm-btn"),
     searchInput: document.getElementById("search-input"),
     searchClear: document.getElementById("search-clear"),
     saveTabBtn: document.getElementById("save-tab-btn"),
@@ -1219,6 +1240,10 @@ function bindEvents() {
                 target.isContentEditable);
 
         if (e.key === "Escape") {
+            if (typeof plannerMod.isImportModalOpen === "function" && plannerMod.isImportModalOpen()) {
+                plannerMod.closeImportModal();
+                return;
+            }
             if (dom.copyDateBackdrop && !dom.copyDateBackdrop.hidden) {
                 dom.copyDateBackdrop.hidden = true;
                 return;

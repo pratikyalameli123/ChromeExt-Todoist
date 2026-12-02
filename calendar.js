@@ -219,7 +219,21 @@ export function createCalendarModule(ctx) {
         dom.calGrid.replaceChildren(frag);
     }
 
+    function triggerGridSlide(direction) {
+        if (!dom.calGrid) return;
+        if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+            return;
+        }
+        dom.calGrid.classList.remove("is-slide-prev", "is-slide-next");
+        void dom.calGrid.offsetWidth;
+        dom.calGrid.classList.add(direction === "prev" ? "is-slide-prev" : "is-slide-next");
+    }
+
     function bindCalendarEvents() {
+        dom.calGrid.addEventListener("animationend", () => {
+            dom.calGrid.classList.remove("is-slide-prev", "is-slide-next");
+        });
+
         if (dom.calViewToggle) {
             dom.calViewToggle.addEventListener("click", (e) => {
                 const btn = e.target.closest(".cal-view-btn");
@@ -278,6 +292,7 @@ export function createCalendarModule(ctx) {
                 state.viewYear -= 1;
             }
             renderCalendar();
+            triggerGridSlide("prev");
         });
 
         dom.calNextBtn.addEventListener("click", () => {
@@ -291,6 +306,7 @@ export function createCalendarModule(ctx) {
                 state.viewYear += 1;
             }
             renderCalendar();
+            triggerGridSlide("next");
         });
 
         dom.calTodayBtn.addEventListener("click", () => {
