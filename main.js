@@ -11,6 +11,7 @@ import { createCalendarModule } from "./calendar.js";
 import { createPlannerModule } from "./planner.js";
 
 const THEME_KEY = "minimalist_todo_theme_v1";
+const ACCENT_KEY = "minimalist_todo_accent_v1";
 
 const initialToday = getTodayKey();
 const initialDateObj = fromDateKey(initialToday);
@@ -60,6 +61,7 @@ const dom = {
     themeToggle: document.getElementById("theme-toggle"),
     themeIconSun: document.getElementById("theme-icon-sun"),
     themeIconMoon: document.getElementById("theme-icon-moon"),
+    settingsBtn: document.getElementById("settings-btn"),
 
     selectedDateSubtitle: document.getElementById("selected-date-subtitle"),
     selectedDateHeading: document.getElementById("selected-date-heading"),
@@ -126,7 +128,15 @@ const dom = {
     cmdPaletteInput: document.getElementById("cmd-palette-input"),
     cmdPaletteList: document.getElementById("cmd-palette-list"),
     shortcutsBackdrop: document.getElementById("shortcuts-modal-backdrop"),
-    shortcutsCloseBtn: document.getElementById("shortcuts-close-btn")
+    shortcutsCloseBtn: document.getElementById("shortcuts-close-btn"),
+    settingsBackdrop: document.getElementById("settings-modal-backdrop"),
+    settingsCloseBtn: document.getElementById("settings-close-btn"),
+    settingAccentGroup: document.getElementById("setting-accent-group"),
+    settingWeekStart: document.getElementById("setting-week-start"),
+    settingClockFormat: document.getElementById("setting-clock-format"),
+    settingDefaultPriority: document.getElementById("setting-default-priority"),
+    settingPomoWork: document.getElementById("setting-pomo-work"),
+    settingPomoBreak: document.getElementById("setting-pomo-break")
 };
 
 /* -------------------- Shared Module Context -------------------- */
@@ -653,6 +663,11 @@ function getCommandPaletteItems(rawQuery) {
             label: "Keyboard shortcuts help",
             hint: "?",
             run: () => openShortcutsModal()
+        },
+        {
+            label: "Open Settings",
+            hint: "Prefs",
+            run: () => openSettingsModal()
         }
     ];
 
@@ -709,6 +724,42 @@ function openShortcutsModal() {
 
 function closeShortcutsModal() {
     if (dom.shortcutsBackdrop) dom.shortcutsBackdrop.hidden = true;
+}
+
+function applySettings() {
+    const s = state.data.settings || {};
+    const accent = s.accent || "blue";
+    if (accent === "blue") {
+        document.documentElement.removeAttribute("data-accent");
+    } else {
+        document.documentElement.setAttribute("data-accent", accent);
+    }
+    try {
+        localStorage.setItem(ACCENT_KEY, accent);
+    } catch (_) {
+        // Ignore storage errors
+    }
+
+    if (dom.settingAccentGroup) {
+        for (const btn of dom.settingAccentGroup.querySelectorAll(".accent-swatch")) {
+            btn.classList.toggle("is-active", btn.dataset.accent === accent);
+        }
+    }
+    if (dom.settingWeekStart) dom.settingWeekStart.value = String(s.weekStart === 1 ? 1 : 0);
+    if (dom.settingClockFormat) dom.settingClockFormat.value = s.clock24h ? "24" : "12";
+    if (dom.settingDefaultPriority) dom.settingDefaultPriority.value = s.defaultPriority || "medium";
+    if (dom.settingPomoWork) dom.settingPomoWork.value = String(s.pomoWorkMinutes || 25);
+    if (dom.settingPomoBreak) dom.settingPomoBreak.value = String(s.pomoBreakMinutes || 5);
+}
+
+function openSettingsModal() {
+    if (!dom.settingsBackdrop) return;
+    applySettings();
+    dom.settingsBackdrop.hidden = false;
+}
+
+function closeSettingsModal() {
+    if (dom.settingsBackdrop) dom.settingsBackdrop.hidden = true;
 }
 
 /* -------------------- Global Event Listeners -------------------- */
@@ -780,6 +831,63 @@ function bindEvents() {
         dom.shortcutsCloseBtn.addEventListener("click", closeShortcutsModal);
     }
 
+    if (dom.settingsBtn) {
+        dom.settingsBtn.addEventListener("click", openSettingsModal);
+    }
+    if (dom.settingsBackdrop) {
+        dom.settingsBackdrop.addEventListener("click", (e) => {
+            if (e.target === dom.settingsBackdrop) closeSettingsModal();
+        });
+    }
+    if (dom.settingsCloseBtn) {
+        dom.settingsCloseBtn.addEventListener("click", closeSettingsModal);
+    }
+    if (dom.settingAccentGroup) {
+        dom.settingAccentGroup.addEventListener("click", (e) => {
+            const swatch = e.target.closest(".accent-swatch");
+            if (!swatch || !swatch.dataset.accent) return;
+            state.data.settings.accent = swatch.dataset.accent;
+            applySettings();
+            scheduleSave();
+        });
+    }
+    if (dom.settingWeekStart) {
+        dom.settingWeekStart.addEventListener("change", () => {
+            state.data.settings.weekStart = dom.settingWeekStart.value === "1" ? 1 : 0;
+            scheduleSave();
+            calendarMod.renderCalendar();
+        });
+    }
+    if (dom.settingClockFormat) {
+        dom.settingClockFormat.addEventListener("change", () => {
+            state.data.settings.clock24h = dom.settingClockFormat.value === "24";
+            scheduleSave();
+            tasksMod.renderTaskList();
+        });
+    }
+    if (dom.settingDefaultPriority) {
+        dom.settingDefaultPriority.addEventListener("change", () => {
+            state.data.settings.defaultPriority = dom.settingDefaultPriority.value;
+            scheduleSave();
+        });
+    }
+    if (dom.settingPomoWork) {
+        dom.settingPomoWork.addEventListener("change", () => {
+            const val = Math.max(1, Math.min(120, Math.floor(Number(dom.settingPomoWork.value) || 25)));
+            dom.settingPomoWork.value = String(val);
+            state.data.settings.pomoWorkMinutes = val;
+            scheduleSave();
+        });
+    }
+    if (dom.settingPomoBreak) {
+        dom.settingPomoBreak.addEventListener("change", () => {
+            const val = Math.max(1, Math.min(60, Math.floor(Number(dom.settingPomoBreak.value) || 5)));
+            dom.settingPomoBreak.value = String(val);
+            state.data.settings.pomoBreakMinutes = val;
+            scheduleSave();
+        });
+    }
+
     /* Debounced Search (~150ms) */
     dom.searchInput.addEventListener("input", () => {
         const val = dom.searchInput.value;
@@ -837,6 +945,7 @@ function bindEvents() {
                 state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
                 const dateCount = tasksMod.getAllDateKeys().length;
                 const rolled = tasksMod.rolloverUnfinishedPastTasks(getTodayKey());
+                applySettings();
                 plannerMod.updateNavBadge();
                 ExtensionBridge.updateBadge();
                 if (state.activeView === "planner") {
@@ -883,6 +992,10 @@ function bindEvents() {
                 target.isContentEditable);
 
         if (e.key === "Escape") {
+            if (dom.settingsBackdrop && !dom.settingsBackdrop.hidden) {
+                closeSettingsModal();
+                return;
+            }
             if (dom.shortcutsBackdrop && !dom.shortcutsBackdrop.hidden) {
                 closeShortcutsModal();
                 return;
@@ -991,6 +1104,7 @@ function bindExternalSync() {
         state.editingTaskId = null;
         state.editingTaskDate = null;
 
+        applySettings();
         plannerMod.updateNavBadge();
         ExtensionBridge.updateBadge();
         if (state.activeView === "planner") {
@@ -1018,6 +1132,7 @@ async function init() {
     }
 
     ExtensionBridge.initSaveTabAction();
+    applySettings();
     const rollover = tasksMod.rolloverUnfinishedPastTasks(initialToday);
     updateGreetingAndDate();
     plannerMod.updateNavBadge();

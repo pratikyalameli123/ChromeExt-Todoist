@@ -312,7 +312,7 @@ export function createTasksModule(ctx) {
         dom.composerFromDate.value = defaultDate;
         dom.composerToDate.min = defaultDate;
         dom.composerToDate.value = defaultDate;
-        dom.composerPriority.value = "medium";
+        dom.composerPriority.value = (state.data.settings && state.data.settings.defaultPriority) || "medium";
         if (dom.composerTime) dom.composerTime.value = "";
         if (dom.composerRepeat) dom.composerRepeat.value = "none";
         if (dom.composerRepeatDays) {
@@ -356,7 +356,8 @@ export function createTasksModule(ctx) {
             chips.push(`Date: ${formatShortDate(parsed.fromDate)}`);
         }
         if (parsed.time) {
-            chips.push(`Time: ${formatTime(parsed.time)}`);
+            const use24h = Boolean(state.data.settings && state.data.settings.clock24h);
+            chips.push(`Time: ${formatTime(parsed.time, use24h)}`);
         }
         if (parsed.repeat && parsed.repeat.type !== "none") {
             chips.push(`Repeat: ${formatRepeatLabel(parsed.repeat)}`);
@@ -575,8 +576,9 @@ export function createTasksModule(ctx) {
             );
         }
         if (task.time) {
+            const use24h = Boolean(state.data.settings && state.data.settings.clock24h);
             badges.push(
-                `<span class="meta-badge meta-badge-time" title="Scheduled time">${escapeHtml(formatTime(task.time))}</span>`
+                `<span class="meta-badge meta-badge-time" title="Scheduled time">${escapeHtml(formatTime(task.time, use24h))}</span>`
             );
         }
         const repeatLabel = formatRepeatLabel(task.repeat);

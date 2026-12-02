@@ -112,6 +112,15 @@
                             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
                         </svg>
                     </button>
+
+                    <button id="settings-btn" class="icon-btn" type="button" title="Settings"
+                        aria-label="Open settings">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="3"></circle>
+                            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                        </svg>
+                    </button>
                 </div>
             </div>
         </header>
@@ -411,6 +420,64 @@
                 <div class="shortcut-row"><span>Command palette</span><kbd class="shortcut-key">Ctrl / Cmd + K</kbd></div>
                 <div class="shortcut-row"><span>Keyboard shortcuts</span><kbd class="shortcut-key">?</kbd></div>
                 <div class="shortcut-row"><span>Cancel / Close</span><kbd class="shortcut-key">Esc</kbd></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="settings-modal-backdrop" class="modal-backdrop" hidden>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="settings-modal-title">
+            <div class="modal-header">
+                <h2 id="settings-modal-title" class="modal-title">Settings</h2>
+                <button id="settings-close-btn" class="row-action-btn" type="button" aria-label="Close settings">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="settings-list">
+                <div class="setting-row">
+                    <span class="setting-label">Accent color</span>
+                    <div id="setting-accent-group" class="accent-swatch-group" role="group" aria-label="Accent color">
+                        <button type="button" class="accent-swatch swatch-blue" data-accent="blue" aria-label="Blue"></button>
+                        <button type="button" class="accent-swatch swatch-emerald" data-accent="emerald" aria-label="Emerald"></button>
+                        <button type="button" class="accent-swatch swatch-violet" data-accent="violet" aria-label="Violet"></button>
+                        <button type="button" class="accent-swatch swatch-amber" data-accent="amber" aria-label="Amber"></button>
+                        <button type="button" class="accent-swatch swatch-rose" data-accent="rose" aria-label="Rose"></button>
+                        <button type="button" class="accent-swatch swatch-slate" data-accent="slate" aria-label="Slate"></button>
+                    </div>
+                </div>
+                <label class="setting-row">
+                    <span class="setting-label">Week starts on</span>
+                    <select id="setting-week-start" class="field-pill">
+                        <option value="0">Sunday</option>
+                        <option value="1">Monday</option>
+                    </select>
+                </label>
+                <label class="setting-row">
+                    <span class="setting-label">Clock format</span>
+                    <select id="setting-clock-format" class="field-pill">
+                        <option value="12">12-hour</option>
+                        <option value="24">24-hour</option>
+                    </select>
+                </label>
+                <label class="setting-row">
+                    <span class="setting-label">Default priority</span>
+                    <select id="setting-default-priority" class="field-pill">
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                </label>
+                <div class="setting-row">
+                    <span class="setting-label">Focus / Break (min)</span>
+                    <div class="setting-timer-inputs">
+                        <input id="setting-pomo-work" class="field-pill setting-num-input" type="number" min="1" max="120" aria-label="Focus minutes">
+                        <span class="date-range-sep">/</span>
+                        <input id="setting-pomo-break" class="field-pill setting-num-input" type="number" min="1" max="60" aria-label="Break minutes">
+                    </div>
+                </div>
             </div>
         </div>
     </div>
