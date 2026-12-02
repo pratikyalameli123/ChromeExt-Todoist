@@ -2388,3 +2388,78 @@ textarea:focus-visible {
     background: var(--accent-soft);
     font-variant-numeric: tabular-nums;
 }
+
+/* Modals & Command Palette */
+.modal-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 12vh 16px 24px;
+    background: rgba(0, 0, 0, 0.35);
+    backdrop-filter: blur(3px);
+}
+
+.modal-backdrop[hidden] {
+    display: none;
+}
+
+.cmd-palette {
+    width: 100%;
+    max-width: 520px;
+    border-radius: var(--radius-lg);
+    background: var(--surface);
+    border: 1px solid var(--border-strong);
+    box-shadow: var(--shadow-float);
+    overflow: hidden;
+}
+
+.cmd-palette-input {
+    width: 100%;
+    padding: 14px 16px;
+    border: none;
+    border-bottom: 1px solid var(--border);
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.94rem;
+    outline: none;
+}
+
+.cmd-palette-list {
+    list-style: none;
+    margin: 0;
+    padding: 6px;
+    max-height: 320px;
+    overflow-y: auto;
+}
+
+.cmd-palette-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 9px 11px;
+    border-radius: var(--radius-sm);
+    font-size: 0.85rem;
+    color: var(--text);
+    cursor: pointer;
+    transition: background var(--ease);
+}
+
+.cmd-palette-item:hover,
+.cmd-palette-item.is-selected {
+    background: var(--surface-subtle);
+}
+
+.cmd-palette-item.is-selected {
+    color: var(--accent);
+}
+
+.cmd-palette-hint {
+    font-size: 0.74rem;
+    color: var(--text-faint);
+    flex-shrink: 0;
+}

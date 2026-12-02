@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- **Command Palette (`Ctrl/Cmd+K`)**: Added a keyboard-driven command palette to jump to dates (including natural language dates), quick-add tasks, switch views, or toggle theme/calendar view.
 - **Pomodoro Focus Timer (v5)**: Added a task-attached focus/break timer bar (25/5 min default in `settings`), chime notification, and per-task completed session count (`storage.js` v5 migration).
 - **Weekly Stats Card**: Added a compact stats card below the calendar showing tasks done this week, weekly completion rate (%), and best streak.
 - **Calendar Week View**: Added a Month / Week toggle in the calendar header with week navigation and summary.

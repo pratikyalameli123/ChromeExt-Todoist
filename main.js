@@ -4,7 +4,8 @@
    ========================================================================== */
 
 import { Storage } from "./storage.js";
-import { toDateKey, fromDateKey, getTodayKey, addDays, formatFullDate } from "./dates.js";
+import { toDateKey, fromDateKey, getTodayKey, addDays, formatFullDate, formatShortDate, escapeHtml } from "./dates.js";
+import { resolveDateToken, parseQuickAdd } from "./parser.js";
 import { createTasksModule } from "./tasks.js";
 import { createCalendarModule } from "./calendar.js";
 import { createPlannerModule } from "./planner.js";
@@ -120,7 +121,10 @@ const dom = {
 
     toast: document.getElementById("toast"),
     toastMessage: document.getElementById("toast-message"),
-    toastUndoBtn: document.getElementById("toast-undo-btn")
+    toastUndoBtn: document.getElementById("toast-undo-btn"),
+    cmdPaletteBackdrop: document.getElementById("cmd-palette-backdrop"),
+    cmdPaletteInput: document.getElementById("cmd-palette-input"),
+    cmdPaletteList: document.getElementById("cmd-palette-list")
 };
 
 /* -------------------- Shared Module Context -------------------- */
@@ -547,6 +551,151 @@ function selectDate(newDateKey) {
     tasksMod.renderTaskList();
 }
 
+/* -------------------- Command Palette (Ctrl/Cmd+K) -------------------- */
+
+let cmdItems = [];
+let cmdSelectedIndex = 0;
+
+function getCommandPaletteItems(rawQuery) {
+    const query = rawQuery.trim();
+    const lower = query.toLowerCase();
+    const todayKey = getTodayKey();
+    const items = [];
+
+    if (/^\d{4}-\d{2}-\d{2}$/.test(query)) {
+        items.push({
+            label: `Jump to ${formatFullDate(query)}`,
+            hint: query,
+            run: () => {
+                switchView("tasks");
+                selectDate(query);
+            }
+        });
+    } else if (query) {
+        const resolved = resolveDateToken(query, todayKey);
+        if (resolved) {
+            items.push({
+                label: `Jump to ${formatFullDate(resolved)}`,
+                hint: "Date",
+                run: () => {
+                    switchView("tasks");
+                    selectDate(resolved);
+                }
+            });
+        }
+    }
+
+    if (query) {
+        const cleanRaw = query.replace(/^(add|new|task)\s+/i, "");
+        const parsed = parseQuickAdd(cleanRaw, state.selectedDate >= todayKey ? state.selectedDate : todayKey);
+        items.push({
+            label: `Add task: "${parsed.title}"`,
+            hint: formatShortDate(parsed.fromDate),
+            run: () => {
+                const entries = tasksMod.createTaskRange(parsed.fromDate, parsed.toDate, {
+                    title: parsed.title,
+                    priority: parsed.priority || (state.data.settings && state.data.settings.defaultPriority) || "medium",
+                    time: parsed.time || "",
+                    repeat: parsed.repeat || { type: "none", days: [] },
+                    tags: parsed.tags || [],
+                    notes: ""
+                });
+                for (const entry of entries) calendarMod.updateCalendarDayIndicator(entry.date);
+                switchView("tasks");
+                selectDate(parsed.fromDate);
+                showToast(`Added "${parsed.title}".`);
+            }
+        });
+    }
+
+    const staticActions = [
+        {
+            label: "Jump to Today",
+            hint: "T",
+            run: () => { switchView("tasks"); selectDate(todayKey); }
+        },
+        {
+            label: "Jump to Tomorrow",
+            hint: formatShortDate(addDays(todayKey, 1)),
+            run: () => { switchView("tasks"); selectDate(addDays(todayKey, 1)); }
+        },
+        {
+            label: "New Task (open composer)",
+            hint: "N",
+            run: () => { switchView("tasks"); tasksMod.openComposer(); }
+        },
+        {
+            label: "Switch to Tasks view",
+            hint: "View",
+            run: () => switchView("tasks")
+        },
+        {
+            label: "Switch to Planner view",
+            hint: "View",
+            run: () => switchView("planner")
+        },
+        {
+            label: `Toggle Calendar ${state.calView === "month" ? "Week" : "Month"} view`,
+            hint: "Calendar",
+            run: () => {
+                state.calView = state.calView === "month" ? "week" : "month";
+                switchView("tasks");
+            }
+        },
+        {
+            label: "Toggle Light / Dark theme",
+            hint: "Theme",
+            run: () => toggleTheme()
+        }
+    ];
+
+    for (const act of staticActions) {
+        if (!lower || act.label.toLowerCase().includes(lower) || act.hint.toLowerCase().includes(lower)) {
+            items.push(act);
+        }
+    }
+    return items;
+}
+
+function renderCommandPaletteList() {
+    if (!dom.cmdPaletteList) return;
+    cmdItems = getCommandPaletteItems(dom.cmdPaletteInput.value);
+    if (cmdSelectedIndex >= cmdItems.length) cmdSelectedIndex = 0;
+
+    const frag = document.createDocumentFragment();
+    cmdItems.forEach((item, idx) => {
+        const li = document.createElement("li");
+        li.className = `cmd-palette-item${idx === cmdSelectedIndex ? " is-selected" : ""}`;
+        li.dataset.cmdIndex = String(idx);
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", idx === cmdSelectedIndex ? "true" : "false");
+        li.innerHTML = `<span>${escapeHtml(item.label)}</span><span class="cmd-palette-hint">${escapeHtml(item.hint)}</span>`;
+        frag.appendChild(li);
+    });
+    dom.cmdPaletteList.replaceChildren(frag);
+}
+
+function openCommandPalette() {
+    if (!dom.cmdPaletteBackdrop) return;
+    dom.cmdPaletteBackdrop.hidden = false;
+    dom.cmdPaletteInput.value = "";
+    cmdSelectedIndex = 0;
+    renderCommandPaletteList();
+    dom.cmdPaletteInput.focus();
+}
+
+function closeCommandPalette() {
+    if (!dom.cmdPaletteBackdrop) return;
+    dom.cmdPaletteBackdrop.hidden = true;
+}
+
+function executeCommandAt(idx) {
+    const item = cmdItems[idx];
+    if (!item) return;
+    closeCommandPalette();
+    item.run();
+}
+
 /* -------------------- Global Event Listeners -------------------- */
 
 function bindEvents() {
@@ -570,6 +719,42 @@ function bindEvents() {
         });
     }
     if (dom.pomoStopBtn) dom.pomoStopBtn.addEventListener("click", stopPomodoro);
+
+    if (dom.cmdPaletteBackdrop) {
+        dom.cmdPaletteBackdrop.addEventListener("click", (e) => {
+            if (e.target === dom.cmdPaletteBackdrop) closeCommandPalette();
+        });
+        dom.cmdPaletteInput.addEventListener("input", () => {
+            cmdSelectedIndex = 0;
+            renderCommandPaletteList();
+        });
+        dom.cmdPaletteInput.addEventListener("keydown", (e) => {
+            if (e.key === "ArrowDown") {
+                e.preventDefault();
+                if (cmdItems.length > 0) {
+                    cmdSelectedIndex = (cmdSelectedIndex + 1) % cmdItems.length;
+                    renderCommandPaletteList();
+                }
+            } else if (e.key === "ArrowUp") {
+                e.preventDefault();
+                if (cmdItems.length > 0) {
+                    cmdSelectedIndex = (cmdSelectedIndex - 1 + cmdItems.length) % cmdItems.length;
+                    renderCommandPaletteList();
+                }
+            } else if (e.key === "Enter") {
+                e.preventDefault();
+                executeCommandAt(cmdSelectedIndex);
+            } else if (e.key === "Escape") {
+                e.preventDefault();
+                closeCommandPalette();
+            }
+        });
+        dom.cmdPaletteList.addEventListener("click", (e) => {
+            const li = e.target.closest(".cmd-palette-item");
+            if (!li) return;
+            executeCommandAt(Number(li.dataset.cmdIndex));
+        });
+    }
 
     /* Debounced Search (~150ms) */
     dom.searchInput.addEventListener("input", () => {
@@ -655,6 +840,16 @@ function bindEvents() {
 
     /* Global Keyboard Shortcuts */
     document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+            e.preventDefault();
+            if (dom.cmdPaletteBackdrop && dom.cmdPaletteBackdrop.hidden) {
+                openCommandPalette();
+            } else {
+                closeCommandPalette();
+            }
+            return;
+        }
+
         const target = e.target;
         const isTyping =
             target &&
