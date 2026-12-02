@@ -136,7 +136,14 @@ const dom = {
     settingClockFormat: document.getElementById("setting-clock-format"),
     settingDefaultPriority: document.getElementById("setting-default-priority"),
     settingPomoWork: document.getElementById("setting-pomo-work"),
-    settingPomoBreak: document.getElementById("setting-pomo-break")
+    settingPomoBreak: document.getElementById("setting-pomo-break"),
+    quickLinksList: document.getElementById("quick-links-list"),
+    quickLinksAddBtn: document.getElementById("quick-links-add-btn"),
+    quickLinksEditBtn: document.getElementById("quick-links-edit-btn"),
+    quickLinkForm: document.getElementById("quick-link-form"),
+    quickLinkLabel: document.getElementById("quick-link-label"),
+    quickLinkUrl: document.getElementById("quick-link-url"),
+    quickLinkCancelBtn: document.getElementById("quick-link-cancel-btn")
 };
 
 /* -------------------- Shared Module Context -------------------- */
@@ -750,6 +757,47 @@ function applySettings() {
     if (dom.settingDefaultPriority) dom.settingDefaultPriority.value = s.defaultPriority || "medium";
     if (dom.settingPomoWork) dom.settingPomoWork.value = String(s.pomoWorkMinutes || 25);
     if (dom.settingPomoBreak) dom.settingPomoBreak.value = String(s.pomoBreakMinutes || 5);
+    renderQuickLinks();
+}
+
+let quickLinksEditing = false;
+
+function normalizeLinkUrl(rawUrl) {
+    let trimmed = String(rawUrl || "").trim();
+    if (!trimmed) return "";
+    if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)) {
+        trimmed = `https://${trimmed}`;
+    }
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+        return parsed.href;
+    } catch (_) {
+        return "";
+    }
+}
+
+function renderQuickLinks() {
+    if (!dom.quickLinksList) return;
+    const links = Array.isArray(state.data.settings && state.data.settings.quickLinks)
+        ? state.data.settings.quickLinks
+        : [];
+    if (links.length === 0) quickLinksEditing = false;
+
+    if (dom.quickLinksEditBtn) {
+        dom.quickLinksEditBtn.hidden = links.length === 0;
+        dom.quickLinksEditBtn.textContent = quickLinksEditing ? "Done" : "Edit";
+    }
+
+    const frag = document.createDocumentFragment();
+    for (const link of links) {
+        const item = document.createElement("span");
+        item.className = "quick-link-item";
+        item.dataset.linkId = link.id;
+        item.innerHTML = `<a class="quick-link-anchor" href="${escapeHtml(link.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(link.label)}</a><button type="button" class="quick-link-del-btn" aria-label="Remove ${escapeHtml(link.label)}"${quickLinksEditing ? "" : " hidden"}>&times;</button>`;
+        frag.appendChild(item);
+    }
+    dom.quickLinksList.replaceChildren(frag);
 }
 
 function openSettingsModal() {
@@ -885,6 +933,61 @@ function bindEvents() {
             dom.settingPomoBreak.value = String(val);
             state.data.settings.pomoBreakMinutes = val;
             scheduleSave();
+        });
+    }
+
+    if (dom.quickLinksAddBtn) {
+        dom.quickLinksAddBtn.addEventListener("click", () => {
+            if (!dom.quickLinkForm) return;
+            dom.quickLinkForm.hidden = false;
+            dom.quickLinkLabel.value = "";
+            dom.quickLinkUrl.value = "";
+            dom.quickLinkLabel.focus();
+        });
+    }
+    if (dom.quickLinkCancelBtn) {
+        dom.quickLinkCancelBtn.addEventListener("click", () => {
+            if (dom.quickLinkForm) dom.quickLinkForm.hidden = true;
+        });
+    }
+    if (dom.quickLinksEditBtn) {
+        dom.quickLinksEditBtn.addEventListener("click", () => {
+            quickLinksEditing = !quickLinksEditing;
+            renderQuickLinks();
+        });
+    }
+    if (dom.quickLinkForm) {
+        dom.quickLinkForm.addEventListener("submit", (e) => {
+            e.preventDefault();
+            const label = dom.quickLinkLabel.value.trim();
+            const url = normalizeLinkUrl(dom.quickLinkUrl.value);
+            if (!label || !url) {
+                showToast("Enter a valid label and http(s) URL.");
+                return;
+            }
+            if (!Array.isArray(state.data.settings.quickLinks)) {
+                state.data.settings.quickLinks = [];
+            }
+            state.data.settings.quickLinks.push({
+                id: `ql_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                label: label.slice(0, 32),
+                url
+            });
+            dom.quickLinkForm.hidden = true;
+            scheduleSave();
+            renderQuickLinks();
+        });
+    }
+    if (dom.quickLinksList) {
+        dom.quickLinksList.addEventListener("click", (e) => {
+            const delBtn = e.target.closest(".quick-link-del-btn");
+            if (!delBtn) return;
+            const item = delBtn.closest(".quick-link-item");
+            if (!item) return;
+            const id = item.dataset.linkId;
+            state.data.settings.quickLinks = (state.data.settings.quickLinks || []).filter((l) => l.id !== id);
+            scheduleSave();
+            renderQuickLinks();
         });
     }
 

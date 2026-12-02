@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- **Quick Links Row (v7)**: Added an editable favorite sites bar below the header with safe URL validation (`storage.js` v7 migration).
 - **Settings Panel (v6)**: Added a settings modal for accent color presets (zero-flash cached), week start day (Sun/Mon), 12/24-hour clock format, default task priority, and Pomodoro focus/break durations (`storage.js` v6 migration).
 - **Keyboard Shortcuts Help (`?`)**: Added a shortcuts reference modal triggered via `?` or the command palette.
 - **Command Palette (`Ctrl/Cmd+K`)**: Added a keyboard-driven command palette to jump to dates (including natural language dates), quick-add tasks, switch views, or toggle theme/calendar view.

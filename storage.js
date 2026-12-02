@@ -5,7 +5,7 @@
    Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], settings: {} }
    ========================================================================== */
 
-const CURRENT_VERSION = 6;
+const CURRENT_VERSION = 7;
 const STORAGE_KEY = "minimalist_todo_data_v2";
 const LEGACY_STORAGE_KEY = "minimalist_todo_data_v1";
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -49,6 +49,39 @@ function createEmptyDataset() {
     };
 }
 
+function normalizeQuickLinkUrl(rawUrl) {
+    if (typeof rawUrl !== "string") return "";
+    let trimmed = rawUrl.trim();
+    if (!trimmed) return "";
+    if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)) {
+        trimmed = `https://${trimmed}`;
+    }
+    try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
+        return parsed.href;
+    } catch (_) {
+        return "";
+    }
+}
+
+function sanitizeQuickLinks(rawLinks) {
+    if (!Array.isArray(rawLinks)) return [];
+    const clean = [];
+    for (const item of rawLinks) {
+        if (!item || typeof item !== "object") continue;
+        const label = typeof item.label === "string" ? item.label.trim() : "";
+        const url = normalizeQuickLinkUrl(item.url);
+        if (!label || !url) continue;
+        clean.push({
+            id: typeof item.id === "string" && item.id ? item.id : `ql_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            label: label.slice(0, 32),
+            url
+        });
+    }
+    return clean;
+}
+
 function sanitizeSettings(raw) {
     const s = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     const work = Number(s.pomoWorkMinutes);
@@ -60,7 +93,8 @@ function sanitizeSettings(raw) {
         clock24h: Boolean(s.clock24h),
         defaultPriority: VALID_PRIORITIES.has(s.defaultPriority) ? s.defaultPriority : "medium",
         pomoWorkMinutes: Number.isFinite(work) && work >= 1 && work <= 120 ? Math.floor(work) : 25,
-        pomoBreakMinutes: Number.isFinite(brk) && brk >= 1 && brk <= 60 ? Math.floor(brk) : 5
+        pomoBreakMinutes: Number.isFinite(brk) && brk >= 1 && brk <= 60 ? Math.floor(brk) : 5,
+        quickLinks: sanitizeQuickLinks(s.quickLinks)
     };
 }
 

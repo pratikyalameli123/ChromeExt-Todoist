@@ -2608,3 +2608,98 @@ textarea:focus-visible {
     text-align: center;
     font-variant-numeric: tabular-nums;
 }
+
+/* Quick Links Row */
+.quick-links-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 18px;
+}
+
+.quick-links-list {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.quick-link-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 26px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-xs);
+    transition: border-color var(--ease), background var(--ease);
+}
+
+.quick-link-item:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-subtle);
+}
+
+.quick-link-anchor {
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: 0.76rem;
+    font-weight: 500;
+}
+
+.quick-link-anchor:hover {
+    color: var(--text);
+}
+
+.quick-link-del-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border: none;
+    border-radius: 999px;
+    background: transparent;
+    color: var(--text-faint);
+    font-size: 0.78rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.quick-link-del-btn[hidden] {
+    display: none;
+}
+
+.quick-link-del-btn:hover {
+    color: var(--danger);
+    background: var(--danger-soft);
+}
+
+.quick-links-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.quick-link-form {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.quick-link-form[hidden] {
+    display: none;
+}
+
+.quick-link-input {
+    width: 130px;
+}
+
+.quick-link-url-input {
+    width: 180px;
+}

@@ -125,6 +125,21 @@
             </div>
         </header>
 
+        <!-- Editable Quick Links Row -->
+        <nav id="quick-links-bar" class="quick-links-bar" aria-label="Favorite sites">
+            <div id="quick-links-list" class="quick-links-list"></div>
+            <div class="quick-links-actions">
+                <button id="quick-links-add-btn" class="btn-ghost btn-ghost-xs" type="button">+ Link</button>
+                <button id="quick-links-edit-btn" class="btn-ghost btn-ghost-xs" type="button" hidden>Edit</button>
+            </div>
+            <form id="quick-link-form" class="quick-link-form" hidden>
+                <input id="quick-link-label" class="field-pill quick-link-input" type="text" placeholder="Label (e.g. GitHub)" maxlength="32" required>
+                <input id="quick-link-url" class="field-pill quick-link-url-input" type="text" placeholder="https://github.com" required>
+                <button class="btn-solid-sm btn-pomo-sm" type="submit">Add</button>
+                <button id="quick-link-cancel-btn" class="btn-ghost btn-ghost-xs" type="button">Cancel</button>
+            </form>
+        </nav>
+
         <!-- Main Two-Column Workspace -->
         <main id="tasks-view" class="workspace">
             <!-- Left: Selected Date To-Do List -->
