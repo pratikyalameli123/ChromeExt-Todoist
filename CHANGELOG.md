@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- **Daily Notes Box (v10)**: Added a per-date daily notes box below the task list (auto-saved, read-only on past dates, included in Markdown export; `storage.js` v10 migration).
 - **Markdown Export & Weekly Backup Reminder (v9)**: Added one-click Markdown export (`.md`) and a weekly non-blocking JSON backup reminder toast (`storage.js` v9 migration).
 - **Task Sort Options (v8)**: Added a sort selector (`Time`, `Manual`, `Priority`, `Title`) persisted in `settings.sortBy` (`storage.js` v8 migration).
 - **Drag Task to Calendar Date**: Drag any task onto a Today/future calendar day cell to move it to that date with Undo support.

@@ -105,7 +105,11 @@ export function sortTasks(tasksArray, sortBy = "time") {
 export function buildMarkdownExport(data, clock24h = false) {
     const lines = ["# Tasks Export", ""];
     const tasksMap = data && data.tasks ? data.tasks : {};
-    const dateKeys = Object.keys(tasksMap).filter((k) => DATE_KEY_RE.test(k)).sort();
+    const notesMap = data && data.settings && data.settings.dailyNotes ? data.settings.dailyNotes : {};
+    const dateKeys = [...new Set([
+        ...Object.keys(tasksMap).filter((k) => DATE_KEY_RE.test(k)),
+        ...Object.keys(notesMap).filter((k) => DATE_KEY_RE.test(k) && notesMap[k])
+    ])].sort();
 
     if (dateKeys.length === 0) {
         lines.push("_No tasks recorded._");
@@ -114,8 +118,12 @@ export function buildMarkdownExport(data, clock24h = false) {
 
     for (const dateKey of dateKeys) {
         const list = Array.isArray(tasksMap[dateKey]) ? tasksMap[dateKey] : [];
-        if (list.length === 0) continue;
+        const dayNote = typeof notesMap[dateKey] === "string" ? notesMap[dateKey].trim() : "";
+        if (list.length === 0 && !dayNote) continue;
         lines.push(`## ${dateKey} — ${formatFullDate(dateKey)}`);
+        if (dayNote) {
+            lines.push(`> ${dayNote.replace(/\r?\n/g, "\n> ")}`, "");
+        }
         for (const task of list) {
             const check = task.done ? "x" : " ";
             const meta = [];
@@ -475,11 +483,30 @@ export function createTasksModule(ctx) {
         dom.overdueBannerText.textContent = `${count} overdue task${count === 1 ? "" : "s"} from earlier dates`;
     }
 
+    function updateDailyNotesBox(isSearching, isPastDate) {
+        if (!dom.dailyNotesBox || !dom.dailyNotesInput) return;
+        if (isSearching) {
+            dom.dailyNotesBox.hidden = true;
+            return;
+        }
+        dom.dailyNotesBox.hidden = false;
+        const notesMap = (state.data.settings && state.data.settings.dailyNotes) || {};
+        const noteText = notesMap[state.selectedDate] || "";
+        if (document.activeElement !== dom.dailyNotesInput) {
+            dom.dailyNotesInput.value = noteText;
+        }
+        dom.dailyNotesInput.readOnly = isPastDate;
+        if (dom.dailyNotesStatus) {
+            dom.dailyNotesStatus.textContent = isPastDate ? "Read-only" : (noteText ? "Saved" : "");
+        }
+    }
+
     function updateHeaderAndProgress() {
         updateOverdueBanner();
         const todayKey = getTodayKey();
         const isSearching = state.searchQuery.trim().length > 0;
         const isPastDate = !isSearching && state.selectedDate < todayKey;
+        updateDailyNotesBox(isSearching, isPastDate);
 
         dom.openComposerBtn.hidden = isPastDate;
         if (isPastDate && !dom.composerForm.hidden) {
@@ -997,6 +1024,26 @@ export function createTasksModule(ctx) {
                 const tag = pill.dataset.tag || "";
                 state.activeTag = state.activeTag === tag ? "" : tag;
                 renderTaskList();
+            });
+        }
+
+        if (dom.dailyNotesInput) {
+            dom.dailyNotesInput.addEventListener("input", () => {
+                const todayKey = getTodayKey();
+                if (state.selectedDate < todayKey) return;
+                if (!state.data.settings) state.data.settings = {};
+                if (!state.data.settings.dailyNotes || typeof state.data.settings.dailyNotes !== "object") {
+                    state.data.settings.dailyNotes = {};
+                }
+                const val = dom.dailyNotesInput.value;
+                if (val.trim()) {
+                    state.data.settings.dailyNotes[state.selectedDate] = val;
+                    if (dom.dailyNotesStatus) dom.dailyNotesStatus.textContent = "Saved";
+                } else {
+                    delete state.data.settings.dailyNotes[state.selectedDate];
+                    if (dom.dailyNotesStatus) dom.dailyNotesStatus.textContent = "";
+                }
+                ctx.scheduleSave();
             });
         }
 

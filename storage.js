@@ -5,7 +5,7 @@
    Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], settings: {} }
    ========================================================================== */
 
-const CURRENT_VERSION = 9;
+const CURRENT_VERSION = 10;
 const STORAGE_KEY = "minimalist_todo_data_v2";
 const LEGACY_STORAGE_KEY = "minimalist_todo_data_v1";
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -83,6 +83,17 @@ function sanitizeQuickLinks(rawLinks) {
     return clean;
 }
 
+function sanitizeDailyNotes(rawNotes) {
+    const clean = {};
+    if (!rawNotes || typeof rawNotes !== "object" || Array.isArray(rawNotes)) return clean;
+    for (const [key, val] of Object.entries(rawNotes)) {
+        if (DATE_KEY_RE.test(key) && typeof val === "string" && val.trim()) {
+            clean[key] = val;
+        }
+    }
+    return clean;
+}
+
 function sanitizeSettings(raw) {
     const s = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
     const work = Number(s.pomoWorkMinutes);
@@ -98,7 +109,8 @@ function sanitizeSettings(raw) {
         lastBackupReminderDate: typeof s.lastBackupReminderDate === "string" && DATE_KEY_RE.test(s.lastBackupReminderDate) ? s.lastBackupReminderDate : "",
         pomoWorkMinutes: Number.isFinite(work) && work >= 1 && work <= 120 ? Math.floor(work) : 25,
         pomoBreakMinutes: Number.isFinite(brk) && brk >= 1 && brk <= 60 ? Math.floor(brk) : 5,
-        quickLinks: sanitizeQuickLinks(s.quickLinks)
+        quickLinks: sanitizeQuickLinks(s.quickLinks),
+        dailyNotes: sanitizeDailyNotes(s.dailyNotes)
     };
 }
 

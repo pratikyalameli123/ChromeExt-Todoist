@@ -110,6 +110,9 @@ const dom = {
 
     taskList: document.getElementById("task-list"),
     emptyState: document.getElementById("empty-state"),
+    dailyNotesBox: document.getElementById("daily-notes-box"),
+    dailyNotesInput: document.getElementById("daily-notes-input"),
+    dailyNotesStatus: document.getElementById("daily-notes-status"),
 
     calMonthLabel: document.getElementById("cal-month-label"),
     calViewToggle: document.getElementById("cal-view-toggle"),

@@ -2741,3 +2741,53 @@ textarea:focus-visible {
     justify-content: space-between;
     gap: 10px;
 }
+
+/* Daily Notes Box */
+.daily-notes-box {
+    margin-top: 20px;
+    padding: 12px 14px;
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-xs);
+}
+
+.daily-notes-box[hidden] {
+    display: none;
+}
+
+.daily-notes-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 6px;
+}
+
+.daily-notes-label {
+    font-size: 0.76rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.daily-notes-status {
+    font-size: 0.72rem;
+    color: var(--text-faint);
+}
+
+.daily-notes-input {
+    width: 100%;
+    border: none;
+    background: transparent;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.86rem;
+    line-height: 1.5;
+    resize: vertical;
+    outline: none;
+}
+
+.daily-notes-input::placeholder {
+    color: var(--text-faint);
+}
