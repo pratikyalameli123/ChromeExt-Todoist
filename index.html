@@ -1,0 +1,315 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="light dark">
+    <title>Tasks — Minimalist To-Do</title>
+    <link rel="stylesheet" href="styles.css">
+    <script src="theme.js"></script>
+</head>
+
+<body>
+    <div class="app-shell">
+        <!-- Top Header: Greeting + Today's Date, Centered Navbar, Search & Utilities -->
+        <header class="topbar">
+            <div class="greeting-block">
+                <h1 id="greeting-text" class="greeting-title">Good day</h1>
+                <span id="today-full-date" class="today-date-label"></span>
+            </div>
+
+            <nav id="navbar-tabs" class="navbar-tabs" aria-label="Primary navigation">
+                <button class="nav-tab is-active" type="button" data-view="tasks" aria-current="page">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 11 12 14 22 4"></polyline>
+                        <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                    </svg>
+                    <span>Tasks</span>
+                </button>
+                <button class="nav-tab" type="button" data-view="planner">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                        <line x1="16" y1="2" x2="16" y2="6"></line>
+                        <line x1="8" y1="2" x2="8" y2="6"></line>
+                        <line x1="3" y1="10" x2="21" y2="10"></line>
+                    </svg>
+                    <span>Planner</span>
+                    <span id="nav-plans-badge" class="nav-badge" hidden>0</span>
+                </button>
+            </nav>
+
+            <div class="topbar-controls">
+                <div class="search-box">
+                    <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                        aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input id="search-input" class="search-input" type="search" placeholder="Search tasks"
+                        aria-label="Search tasks across all dates">
+                    <span class="search-kbd-hint" aria-hidden="true">/</span>
+                    <button id="search-clear" class="search-clear" type="button" aria-label="Clear search">
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18"></line>
+                            <line x1="6" y1="6" x2="18" y2="18"></line>
+                        </svg>
+                    </button>
+                </div>
+
+                <div class="utility-group">
+                    <button id="save-tab-btn" class="icon-btn" type="button" title="Save current browser tab to Today"
+                        aria-label="Save current browser tab to Today" hidden>
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+                        </svg>
+                    </button>
+
+                    <button id="export-btn" class="icon-btn" type="button" title="Export backup as JSON"
+                        aria-label="Export tasks as JSON">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="7 10 12 15 17 10"></polyline>
+                            <line x1="12" y1="15" x2="12" y2="3"></line>
+                        </svg>
+                    </button>
+
+                    <button id="import-btn" class="icon-btn" type="button" title="Import backup from JSON"
+                        aria-label="Import tasks from JSON">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                            <polyline points="17 8 12 3 7 8"></polyline>
+                            <line x1="12" y1="3" x2="12" y2="15"></line>
+                        </svg>
+                    </button>
+                    <input id="import-file-input" type="file" accept="application/json,.json" hidden>
+
+                    <button id="theme-toggle" class="icon-btn" type="button" title="Toggle light/dark theme"
+                        aria-label="Toggle theme">
+                        <svg id="theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
+                            aria-hidden="true" hidden>
+                            <circle cx="12" cy="12" r="5"></circle>
+                            <line x1="12" y1="1" x2="12" y2="3"></line>
+                            <line x1="12" y1="21" x2="12" y2="23"></line>
+                            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                            <line x1="1" y1="12" x2="3" y2="12"></line>
+                            <line x1="21" y1="12" x2="23" y2="12"></line>
+                            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                        </svg>
+                        <svg id="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none"
+                            stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"
+                            aria-hidden="true">
+                            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Two-Column Workspace -->
+        <main id="tasks-view" class="workspace">
+            <!-- Left: Selected Date To-Do List -->
+            <section class="tasks-pane" aria-label="Tasks for selected date">
+                <div class="day-header">
+                    <div class="day-title-group">
+                        <span id="selected-date-subtitle" class="day-eyebrow">Today</span>
+                        <h2 id="selected-date-heading" class="day-heading"></h2>
+                    </div>
+
+                    <button id="move-unfinished-btn" class="move-unfinished-btn" type="button" hidden>
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="15 10 20 15 15 20"></polyline>
+                            <path d="M4 4v7a4 4 0 0 0 4 4h12"></path>
+                        </svg>
+                        <span id="move-unfinished-label">Move unfinished to Today</span>
+                    </button>
+                </div>
+
+                <!-- Daily Progress Bar -->
+                <div id="progress-section" class="progress-section">
+                    <div class="progress-track" aria-hidden="true">
+                        <div id="progress-fill" class="progress-fill"></div>
+                    </div>
+                    <span id="progress-label" class="progress-label">0 of 0 done</span>
+                </div>
+
+                <!-- Filter Tabs & New Task Trigger -->
+                <div class="tasks-toolbar">
+                    <div id="filter-group" class="filter-group" role="tablist" aria-label="Filter tasks">
+                        <button class="filter-btn is-active" type="button" role="tab" aria-selected="true"
+                            data-filter="all">
+                            <span>All</span>
+                            <span id="count-all" class="filter-count">0</span>
+                        </button>
+                        <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter="active">
+                            <span>Active</span>
+                            <span id="count-active" class="filter-count">0</span>
+                        </button>
+                        <button class="filter-btn" type="button" role="tab" aria-selected="false"
+                            data-filter="completed">
+                            <span>Completed</span>
+                            <span id="count-completed" class="filter-count">0</span>
+                        </button>
+                    </div>
+
+                    <button id="open-composer-btn" class="primary-btn" type="button" title="New task (N)">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+                            <line x1="12" y1="5" x2="12" y2="19"></line>
+                            <line x1="5" y1="12" x2="19" y2="12"></line>
+                        </svg>
+                        <span>New Task</span>
+                        <kbd class="btn-kbd" aria-hidden="true">N</kbd>
+                    </button>
+                </div>
+
+                <!-- Quick-Add Task Composer -->
+                <form id="composer-form" class="composer-card" hidden>
+                    <input id="composer-title" class="composer-title-input" type="text"
+                        placeholder='Task title — try "Design sprint tomorrow to friday !high"' autocomplete="off"
+                        required>
+                    <div id="quick-parse-preview" class="quick-parse-preview" aria-live="polite"></div>
+
+                    <textarea id="composer-notes" class="composer-notes-input"
+                        placeholder="Add optional notes, links, or details..." hidden></textarea>
+
+                    <div class="composer-meta-row">
+                        <div class="composer-fields">
+                            <div class="date-range-group">
+                                <label class="date-pill-label">
+                                    <span>From</span>
+                                    <input id="composer-from-date" class="date-pill-input" type="date"
+                                        aria-label="From date">
+                                </label>
+                                <span class="date-range-sep" aria-hidden="true">&rarr;</span>
+                                <label class="date-pill-label">
+                                    <span>To</span>
+                                    <input id="composer-to-date" class="date-pill-input" type="date"
+                                        aria-label="To date">
+                                </label>
+                            </div>
+                            <select id="composer-priority" class="field-pill" aria-label="Priority">
+                                <option value="low">Low priority</option>
+                                <option value="medium" selected>Medium priority</option>
+                                <option value="high">High priority</option>
+                            </select>
+                            <button id="toggle-notes-btn" class="btn-ghost" type="button">+ Note</button>
+                        </div>
+
+                        <div class="composer-actions">
+                            <button id="cancel-composer-btn" class="btn-ghost" type="button">Cancel</button>
+                            <button class="btn-solid-sm" type="submit">Add Task</button>
+                        </div>
+                    </div>
+                </form>
+
+                <!-- Task List -->
+                <ul id="task-list" class="task-list" aria-label="Tasks"></ul>
+                <div id="empty-state" class="empty-state" hidden></div>
+            </section>
+
+            <!-- Right: Monthly Calendar -->
+            <div class="calendar-column">
+                <aside class="calendar-pane" aria-label="Monthly calendar">
+                    <div class="cal-header">
+                        <h2 id="cal-month-label" class="cal-month-label"></h2>
+                        <div class="cal-nav">
+                            <button id="cal-prev-btn" class="cal-arrow-btn" type="button" aria-label="Previous month"
+                                title="Previous month">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="15 18 9 12 15 6"></polyline>
+                                </svg>
+                            </button>
+                            <button id="cal-today-btn" class="cal-today-btn" type="button"
+                                title="Jump to Today (T)">Today</button>
+                            <button id="cal-next-btn" class="cal-arrow-btn" type="button" aria-label="Next month"
+                                title="Next month">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <polyline points="9 18 15 12 9 6"></polyline>
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="cal-weekdays" aria-hidden="true">
+                        <span>Sun</span>
+                        <span>Mon</span>
+                        <span>Tue</span>
+                        <span>Wed</span>
+                        <span>Thu</span>
+                        <span>Fri</span>
+                        <span>Sat</span>
+                    </div>
+
+                    <div id="cal-grid" class="cal-grid" role="grid" aria-labelledby="cal-month-label"></div>
+
+                    <div class="cal-footer">
+                        <div class="cal-legend">
+                            <span class="legend-item">
+                                <span class="legend-dot legend-dot-scheduled"></span>
+                                <span>Scheduled</span>
+                            </span>
+                            <span class="legend-item">
+                                <span class="legend-dot legend-dot-overdue"></span>
+                                <span>Overdue</span>
+                            </span>
+                            <span class="legend-item">
+                                <span class="legend-dot legend-dot-done"></span>
+                                <span>Done</span>
+                            </span>
+                        </div>
+                        <div class="cal-summary-group">
+                            <span id="cal-streak-pill" class="streak-pill" hidden></span>
+                            <span id="cal-month-summary" class="cal-month-summary"></span>
+                        </div>
+                    </div>
+                </aside>
+
+                <div class="shortcuts-bar" aria-label="Keyboard shortcuts">
+                    <span class="shortcut-item"><kbd class="shortcut-key">N</kbd> New</span>
+                    <span class="shortcut-item"><kbd class="shortcut-key">T</kbd> Today</span>
+                    <span class="shortcut-item"><kbd class="shortcut-key">&larr;&rarr;&uarr;&darr;</kbd> Date</span>
+                    <span class="shortcut-item"><kbd class="shortcut-key">/</kbd> Search</span>
+                    <span class="shortcut-item"><kbd class="shortcut-key">Esc</kbd> Cancel</span>
+                </div>
+            </div>
+        </main>
+
+        <!-- Planner Studio Page: Multi-Step Plans & Direct Calendar Sync -->
+        <section id="planner-view" class="planner-view" aria-label="Project and Roadmap Planner" hidden>
+            <aside class="plans-sidebar">
+                <div class="plans-sidebar-header">
+                    <h2 class="plans-sidebar-title">Big Plans</h2>
+                    <button id="new-plan-btn" class="btn-solid-sm" type="button">+ New Plan</button>
+                </div>
+                <div id="plans-list" class="plans-list"></div>
+                <div id="templates-section" class="templates-section"></div>
+            </aside>
+
+            <div id="plan-editor-container"></div>
+        </section>
+    </div>
+
+    <!-- Non-blocking Undo / Status Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite">
+        <span id="toast-message"></span>
+        <button id="toast-undo-btn" class="toast-undo-btn" type="button" hidden>Undo</button>
+    </div>
+
+    <script type="module" src="main.js"></script>
+</body>
+
+</html>

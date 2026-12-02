@@ -1,0 +1,267 @@
+/* ==========================================================================
+   FILE: storage.js
+   Extension-Ready Async Storage Layer
+   Exposes ONLY: load(), save(data), exportData(), importData(json), onExternalChange(callback)
+   Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], settings: {} }
+   ========================================================================== */
+
+const STORAGE_KEY = "minimalist_todo_data_v2";
+const LEGACY_STORAGE_KEY = "minimalist_todo_data_v1";
+const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const VALID_PRIORITIES = new Set(["low", "medium", "high"]);
+
+let memoryData = createEmptyDataset();
+let lastSerialized = "";
+
+const adapter = {
+    async get(key) {
+        const raw = localStorage.getItem(key);
+        return raw ? JSON.parse(raw) : null;
+    },
+    async set(key, value) {
+        const serialized = JSON.stringify(value);
+        lastSerialized = serialized;
+        localStorage.setItem(key, serialized);
+    },
+    onChanged(listener) {
+        const handler = (event) => {
+            if (event.storageArea !== localStorage) return;
+            if (event.key !== STORAGE_KEY) return;
+            if (event.newValue !== null && event.newValue === lastSerialized) return;
+            listener();
+        };
+        window.addEventListener("storage", handler);
+        return () => window.removeEventListener("storage", handler);
+    }
+};
+
+function createEmptyDataset() {
+    return {
+        version: 1,
+        tasks: {},
+        plans: [],
+        templates: [],
+        settings: {}
+    };
+}
+
+function sanitizeSubtasks(rawList) {
+    if (!Array.isArray(rawList)) return [];
+    const clean = [];
+    for (const s of rawList) {
+        if (!s || typeof s !== "object") continue;
+        const title = typeof s.title === "string" ? s.title.trim() : "";
+        if (!title) continue;
+        clean.push({
+            id: typeof s.id === "string" && s.id ? s.id : `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            title,
+            done: Boolean(s.done)
+        });
+    }
+    return clean;
+}
+
+function sanitizeTask(raw, fallbackDateKey = "") {
+    if (!raw || typeof raw !== "object") return null;
+    const title = typeof raw.title === "string" ? raw.title.trim() : "";
+    if (!title) return null;
+
+    const rawFrom = typeof raw.fromDate === "string" && DATE_KEY_RE.test(raw.fromDate)
+        ? raw.fromDate
+        : fallbackDateKey;
+    const rawTo = typeof raw.toDate === "string" && DATE_KEY_RE.test(raw.toDate)
+        ? raw.toDate
+        : rawFrom;
+    const normalizedTo = rawFrom && rawTo && rawTo < rawFrom ? rawFrom : rawTo;
+
+    // Preserve unknown extra fields (e.g., time, repeat, tags)
+    return {
+        ...raw,
+        id: typeof raw.id === "string" && raw.id ? raw.id : `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        title,
+        done: Boolean(raw.done),
+        focused: Boolean(raw.focused),
+        priority: VALID_PRIORITIES.has(raw.priority) ? raw.priority : "medium",
+        fromDate: rawFrom,
+        toDate: normalizedTo,
+        rangeGroupId: typeof raw.rangeGroupId === "string" ? raw.rangeGroupId : "",
+        notes: typeof raw.notes === "string" ? raw.notes : "",
+        subtasks: sanitizeSubtasks(raw.subtasks),
+        planId: typeof raw.planId === "string" ? raw.planId : "",
+        stepId: typeof raw.stepId === "string" ? raw.stepId : ""
+    };
+}
+
+function sanitizePlan(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const title = typeof raw.title === "string" ? raw.title.trim() : "";
+    const steps = Array.isArray(raw.steps)
+        ? raw.steps
+            .filter((s) => s && typeof s === "object" && typeof s.title === "string")
+            .map((s) => {
+                const legacyDate = typeof s.date === "string" && DATE_KEY_RE.test(s.date) ? s.date : "";
+                const fromDate = typeof s.fromDate === "string" && DATE_KEY_RE.test(s.fromDate)
+                    ? s.fromDate
+                    : legacyDate;
+                const rawTo = typeof s.toDate === "string" && DATE_KEY_RE.test(s.toDate)
+                    ? s.toDate
+                    : fromDate;
+                const toDate = fromDate && rawTo && rawTo < fromDate ? fromDate : rawTo;
+
+                const linkedEntries = Array.isArray(s.linkedEntries)
+                    ? s.linkedEntries
+                        .filter((e) => e && typeof e.taskId === "string" && e.taskId && typeof e.date === "string" && DATE_KEY_RE.test(e.date))
+                        .map((e) => ({ taskId: e.taskId, date: e.date }))
+                    : (typeof s.linkedTaskId === "string" && s.linkedTaskId && typeof s.syncedDate === "string" && DATE_KEY_RE.test(s.syncedDate))
+                        ? [{ taskId: s.linkedTaskId, date: s.syncedDate }]
+                        : [];
+
+                return {
+                    id: typeof s.id === "string" && s.id ? s.id : `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    title: s.title.trim(),
+                    fromDate,
+                    toDate,
+                    priority: VALID_PRIORITIES.has(s.priority) ? s.priority : "medium",
+                    linkedEntries
+                };
+            })
+        : [];
+
+    return {
+        id: typeof raw.id === "string" && raw.id ? raw.id : `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        title: title || "Untitled Plan",
+        description: typeof raw.description === "string" ? raw.description : "",
+        steps
+    };
+}
+
+function sanitizeTemplate(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    const title = typeof raw.title === "string" ? raw.title.trim() : "";
+    if (!title) return null;
+
+    const steps = Array.isArray(raw.steps)
+        ? raw.steps
+            .filter((s) => s && typeof s === "object" && typeof s.title === "string" && s.title.trim())
+            .map((s) => ({
+                title: s.title.trim(),
+                dayOffset: Number.isFinite(Number(s.dayOffset)) ? Math.max(0, Math.floor(Number(s.dayOffset))) : 0,
+                durationDays: Number.isFinite(Number(s.durationDays)) ? Math.max(1, Math.floor(Number(s.durationDays))) : 1,
+                priority: VALID_PRIORITIES.has(s.priority) ? s.priority : "medium"
+            }))
+        : [];
+
+    return {
+        id: typeof raw.id === "string" && raw.id ? raw.id : `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        title,
+        description: typeof raw.description === "string" ? raw.description : "",
+        steps
+    };
+}
+
+function sanitizeTasksMap(rawTasks) {
+    const cleanTasks = {};
+    if (!rawTasks || typeof rawTasks !== "object" || Array.isArray(rawTasks)) {
+        return cleanTasks;
+    }
+    for (const [key, list] of Object.entries(rawTasks)) {
+        if (!DATE_KEY_RE.test(key) || !Array.isArray(list)) continue;
+        const sanitizedList = list.map((item) => sanitizeTask(item, key)).filter(Boolean);
+        if (sanitizedList.length > 0) {
+            cleanTasks[key] = sanitizedList;
+        }
+    }
+    return cleanTasks;
+}
+
+function migrate(raw) {
+    const clean = createEmptyDataset();
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+        return clean;
+    }
+
+    const isNewFormat = raw.version === 1 && raw.tasks && typeof raw.tasks === "object" && !Array.isArray(raw.tasks);
+
+    if (isNewFormat) {
+        clean.tasks = sanitizeTasksMap(raw.tasks);
+        clean.plans = Array.isArray(raw.plans) ? raw.plans.map(sanitizePlan).filter(Boolean) : [];
+        clean.templates = Array.isArray(raw.templates) ? raw.templates.map(sanitizeTemplate).filter(Boolean) : [];
+        clean.settings = raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)
+            ? { ...raw.settings }
+            : {};
+        return clean;
+    }
+
+    // Legacy format: top-level YYYY-MM-DD keys + _plans / _templates
+    clean.tasks = sanitizeTasksMap(raw);
+    clean.plans = Array.isArray(raw._plans) ? raw._plans.map(sanitizePlan).filter(Boolean) : [];
+    clean.templates = Array.isArray(raw._templates) ? raw._templates.map(sanitizeTemplate).filter(Boolean) : [];
+    return clean;
+}
+
+async function load() {
+    try {
+        const current = await adapter.get(STORAGE_KEY);
+        if (current) {
+            memoryData = migrate(current);
+            lastSerialized = JSON.stringify(memoryData);
+            return memoryData;
+        }
+
+        const legacy = await adapter.get(LEGACY_STORAGE_KEY);
+        if (legacy) {
+            memoryData = migrate(legacy);
+            await adapter.set(STORAGE_KEY, memoryData);
+            return memoryData;
+        }
+
+        memoryData = createEmptyDataset();
+        return memoryData;
+    } catch (err) {
+        console.error("Failed to load tasks from storage:", err);
+        memoryData = createEmptyDataset();
+        return memoryData;
+    }
+}
+
+async function save(data) {
+    try {
+        const clean = migrate(data);
+        memoryData = clean;
+        await adapter.set(STORAGE_KEY, clean);
+        return true;
+    } catch (err) {
+        console.error("Failed to save tasks to storage:", err);
+        return false;
+    }
+}
+
+async function exportData(data = memoryData) {
+    const clean = migrate(data);
+    return JSON.stringify(clean, null, 2);
+}
+
+async function importData(json) {
+    const parsed = typeof json === "string" ? JSON.parse(json) : json;
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new Error("Invalid backup format: expected a JSON object.");
+    }
+    const normalized = migrate(parsed);
+    await save(normalized);
+    return normalized;
+}
+
+function onExternalChange(callback) {
+    if (typeof callback !== "function") return () => {};
+    return adapter.onChanged(() => {
+        callback();
+    });
+}
+
+export const Storage = Object.freeze({
+    load,
+    save,
+    exportData,
+    importData,
+    onExternalChange
+});

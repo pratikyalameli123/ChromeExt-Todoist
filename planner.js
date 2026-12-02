@@ -1,0 +1,775 @@
+/* ==========================================================================
+   FILE: planner.js
+   Planner Studio: Multi-Step Plans, Templates & Calendar Sync
+   ========================================================================== */
+
+import {
+    fromDateKey,
+    getTodayKey,
+    addDays,
+    enumerateDateRange,
+    formatShortDate,
+    escapeHtml
+} from "./dates.js";
+import { parseQuickAdd } from "./parser.js";
+
+export function createPlannerModule(ctx) {
+    const { state, dom } = ctx;
+
+    function updateNavBadge() {
+        const count = state.plans.length;
+        dom.navPlansBadge.textContent = String(count);
+        dom.navPlansBadge.hidden = count === 0;
+    }
+
+    function getActivePlan() {
+        if (state.plans.length === 0) return null;
+        let found = state.plans.find((p) => p.id === state.activePlanId);
+        if (!found) {
+            found = state.plans[0];
+            state.activePlanId = found.id;
+        }
+        return found;
+    }
+
+    function createNewPlan() {
+        const todayKey = getTodayKey();
+        const plan = {
+            id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            title: "New Plan",
+            description: "",
+            steps: [
+                {
+                    id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    title: "",
+                    fromDate: todayKey,
+                    toDate: todayKey,
+                    priority: "medium",
+                    linkedEntries: []
+                }
+            ]
+        };
+        state.plans.unshift(plan);
+        state.activePlanId = plan.id;
+        ctx.scheduleSave();
+        renderPlanner();
+
+        const titleInput = dom.planEditorContainer.querySelector(".plan-title-input");
+        if (titleInput) {
+            titleInput.focus();
+            titleInput.select();
+        }
+    }
+
+    function deletePlan(planId) {
+        state.plans = state.plans.filter((p) => p.id !== planId);
+        state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
+        ctx.scheduleSave();
+        renderPlanner();
+        ctx.showToast("Plan deleted.");
+    }
+
+    function syncPlanToCalendar(plan) {
+        if (!plan) return;
+        const todayKey = getTodayKey();
+        const validSteps = plan.steps.filter((s) => s.title.trim().length > 0);
+        if (validSteps.length === 0) {
+            ctx.showToast("Add at least one titled step to sync to the calendar.");
+            return;
+        }
+
+        let createdCount = 0;
+        let updatedCount = 0;
+        let firstTargetDate = null;
+
+        for (const step of validSteps) {
+            const targetFrom = step.fromDate && step.fromDate >= todayKey ? step.fromDate : todayKey;
+            const targetTo = step.toDate && step.toDate >= targetFrom ? step.toDate : targetFrom;
+            step.fromDate = targetFrom;
+            step.toDate = targetTo;
+
+            if (!firstTargetDate || targetFrom < firstTargetDate) {
+                firstTargetDate = targetFrom;
+            }
+
+            const desiredDates = enumerateDateRange(targetFrom, targetTo);
+            const rangeGroupId = desiredDates.length > 1
+                ? `rg_plan_${step.id}`
+                : "";
+
+            const existingByDate = new Map();
+            if (Array.isArray(step.linkedEntries)) {
+                for (const entry of step.linkedEntries) {
+                    const dayList = ctx.getTasksForDate(entry.date);
+                    const found = dayList.find((t) => t.id === entry.taskId);
+                    if (found) {
+                        existingByDate.set(entry.date, found);
+                    }
+                }
+            }
+
+            const desiredSet = new Set(desiredDates);
+            for (const [oldDate, oldTask] of existingByDate.entries()) {
+                if (!desiredSet.has(oldDate)) {
+                    const filtered = ctx.getTasksForDate(oldDate).filter((t) => t.id !== oldTask.id);
+                    ctx.setTasksForDate(oldDate, filtered);
+                }
+            }
+
+            const nextLinkedEntries = [];
+            for (const dKey of desiredDates) {
+                const matchedTask = existingByDate.get(dKey);
+                if (matchedTask) {
+                    matchedTask.title = step.title.trim();
+                    matchedTask.priority = step.priority || "medium";
+                    matchedTask.fromDate = targetFrom;
+                    matchedTask.toDate = targetTo;
+                    matchedTask.rangeGroupId = rangeGroupId;
+                    matchedTask.notes = `Plan: ${plan.title}`;
+                    nextLinkedEntries.push({ taskId: matchedTask.id, date: dKey });
+                    updatedCount++;
+                } else {
+                    const newTask = ctx.createTask(dKey, {
+                        title: step.title.trim(),
+                        priority: step.priority || "medium",
+                        fromDate: targetFrom,
+                        toDate: targetTo,
+                        rangeGroupId,
+                        notes: `Plan: ${plan.title}`,
+                        planId: plan.id,
+                        stepId: step.id
+                    });
+                    if (newTask) {
+                        nextLinkedEntries.push({ taskId: newTask.id, date: dKey });
+                        createdCount++;
+                    }
+                }
+            }
+
+            step.linkedEntries = nextLinkedEntries;
+        }
+
+        ctx.scheduleSave();
+        renderPlanner();
+
+        const summaryParts = [];
+        if (createdCount > 0) summaryParts.push(`${createdCount} added`);
+        if (updatedCount > 0) summaryParts.push(`${updatedCount} updated`);
+        ctx.showToast(
+            `Synced plan to calendar (${summaryParts.join(", ")}).`,
+            () => {
+                ctx.selectDate(firstTargetDate);
+                ctx.switchView("tasks");
+                ctx.dismissToast();
+            }
+        );
+        dom.toastUndoBtn.textContent = "View";
+    }
+
+    function savePlanAsTemplate(plan) {
+        if (!plan) return;
+        const validSteps = plan.steps.filter((s) => s.title.trim().length > 0);
+        if (validSteps.length === 0) {
+            ctx.showToast("Add at least one step before saving as a template.");
+            return;
+        }
+
+        const todayKey = getTodayKey();
+        const fromDates = validSteps.map((s) => (s.fromDate && s.fromDate >= todayKey ? s.fromDate : todayKey));
+        const baseDate = fromDates.reduce((min, d) => (d < min ? d : min), fromDates[0]);
+        const baseMs = fromDateKey(baseDate).getTime();
+
+        const tplSteps = validSteps.map((s) => {
+            const stepFrom = s.fromDate && s.fromDate >= todayKey ? s.fromDate : todayKey;
+            const stepTo = s.toDate && s.toDate >= stepFrom ? s.toDate : stepFrom;
+            const offset = Math.max(0, Math.round((fromDateKey(stepFrom).getTime() - baseMs) / 86400000));
+            const duration = Math.max(1, Math.round((fromDateKey(stepTo).getTime() - fromDateKey(stepFrom).getTime()) / 86400000) + 1);
+            return {
+                title: s.title.trim(),
+                dayOffset: offset,
+                durationDays: duration,
+                priority: s.priority || "medium"
+            };
+        });
+
+        state.templates.unshift({
+            id: `tpl_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            title: (plan.title || "").trim() || "Untitled Template",
+            description: (plan.description || "").trim(),
+            steps: tplSteps
+        });
+
+        ctx.scheduleSave();
+        renderTemplatesSidebar();
+        ctx.showToast(`Saved "${(plan.title || "").trim() || "Untitled Template"}" as a template.`);
+    }
+
+    function instantiateTemplate(templateId) {
+        const tpl = state.templates.find((t) => t.id === templateId);
+        if (!tpl) return;
+        const todayKey = getTodayKey();
+        const plan = {
+            id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            title: tpl.title,
+            description: tpl.description || "",
+            steps: tpl.steps.map((s) => {
+                const stepFrom = addDays(todayKey, s.dayOffset || 0);
+                const duration = Math.max(1, Number(s.durationDays) || 1);
+                const stepTo = addDays(stepFrom, duration - 1);
+                return {
+                    id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    title: s.title,
+                    fromDate: stepFrom,
+                    toDate: stepTo,
+                    priority: s.priority || "medium",
+                    linkedEntries: []
+                };
+            })
+        };
+        state.plans.unshift(plan);
+        state.activePlanId = plan.id;
+        ctx.scheduleSave();
+        renderPlanner();
+        ctx.showToast(`Created plan from "${tpl.title}".`);
+    }
+
+    function getStarterTemplates() {
+        const now = Date.now();
+        return [
+            {
+                id: `tpl_${now}_study`,
+                title: "Study Planner",
+                description: "Structured 5-day syllabus review, active recall, and mock test roadmap.",
+                steps: [
+                    { title: "Audit syllabus & organize lecture notes", dayOffset: 0, durationDays: 1, priority: "high" },
+                    { title: "Core concept deep-dive & summary sheets", dayOffset: 1, durationDays: 2, priority: "high" },
+                    { title: "Practice problems & active recall drills", dayOffset: 2, durationDays: 2, priority: "medium" },
+                    { title: "Timed mock test & weak-topic revision", dayOffset: 4, durationDays: 1, priority: "high" }
+                ]
+            },
+            {
+                id: `tpl_${now}_weekly`,
+                title: "Weekly Review & Reset",
+                description: "Clear inbox, review goals, and map out the upcoming week.",
+                steps: [
+                    { title: "Clear open tasks and notes", dayOffset: 0, durationDays: 1, priority: "medium" },
+                    { title: "Review top 3 priorities for next week", dayOffset: 0, durationDays: 1, priority: "high" },
+                    { title: "Execute deep work blocks on calendar", dayOffset: 1, durationDays: 3, priority: "medium" }
+                ]
+            },
+            {
+                id: `tpl_${now}_launch`,
+                title: "Project Launch Checklist",
+                description: "End-to-end 4-day shipping roadmap.",
+                steps: [
+                    { title: "Finalize scope and acceptance criteria", dayOffset: 0, durationDays: 1, priority: "high" },
+                    { title: "Complete build and self-QA walkthrough", dayOffset: 1, durationDays: 2, priority: "high" },
+                    { title: "Prepare release notes and announcement", dayOffset: 2, durationDays: 1, priority: "medium" },
+                    { title: "Ship release and monitor feedback", dayOffset: 3, durationDays: 1, priority: "high" }
+                ]
+            }
+        ];
+    }
+
+    function loadStarterTemplates() {
+        const existingTitles = new Set(state.templates.map((t) => t.title.trim().toLowerCase()));
+        const missingStarters = getStarterTemplates().filter(
+            (tpl) => !existingTitles.has(tpl.title.toLowerCase())
+        );
+        if (missingStarters.length === 0) {
+            ctx.showToast("All starter templates are already loaded.");
+            return;
+        }
+        state.templates.push(...missingStarters);
+        ctx.scheduleSave();
+        renderTemplatesSidebar();
+        ctx.showToast(`Added ${missingStarters.length} starter template${missingStarters.length === 1 ? "" : "s"}.`);
+    }
+
+    function renderTemplatesSidebar() {
+        if (!dom.templatesSection) return;
+        const existingTitles = new Set(state.templates.map((t) => t.title.trim().toLowerCase()));
+        const hasMissingStarters = getStarterTemplates().some(
+            (tpl) => !existingTitles.has(tpl.title.toLowerCase())
+        );
+        const startersBtnHtml = hasMissingStarters
+            ? `<button type="button" class="btn-ghost btn-ghost-xs" data-tpl-action="load-starters">+ Starters</button>`
+            : "";
+
+        if (state.templates.length === 0) {
+            dom.templatesSection.innerHTML = `
+            <div class="templates-header">
+              <span class="templates-label">Templates</span>
+              ${startersBtnHtml}
+            </div>
+            <p class="templates-empty-hint">Save any plan as a template or load starter templates.</p>
+          `;
+            return;
+        }
+
+        const cardsHtml = state.templates
+            .map(
+                (tpl) => `
+            <div class="template-card" data-tpl-id="${tpl.id}">
+              <div class="template-info">
+                <span class="template-title">${escapeHtml(tpl.title)}</span>
+                <span class="template-meta">${tpl.steps.length} step${tpl.steps.length === 1 ? "" : "s"}</span>
+              </div>
+              <div class="template-actions">
+                <button type="button" class="btn-ghost btn-tpl-use" data-tpl-action="use-template">Use</button>
+                <button type="button" class="row-action-btn is-danger row-action-btn-xs" data-tpl-action="delete-template" title="Delete template" aria-label="Delete template">
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          `
+            )
+            .join("");
+
+        dom.templatesSection.innerHTML = `
+          <div class="templates-header">
+            <span class="templates-label">Templates (${state.templates.length})</span>
+            ${startersBtnHtml}
+          </div>
+          ${cardsHtml}
+        `;
+    }
+
+    function renderPlanner() {
+        updateNavBadge();
+        renderTemplatesSidebar();
+        const todayKey = getTodayKey();
+
+        if (state.plans.length === 0) {
+            dom.plansList.innerHTML = `<p class="empty-state-sub plans-empty-hint">No plans yet. Create one to map out a project, trip, or study roadmap.</p>`;
+            dom.planEditorContainer.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-state-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+              </div>
+              <p class="empty-state-title">Plan big projects in one place</p>
+              <p class="empty-state-sub">Draft multiple tasks at once, assign dates, edit anytime, and sync directly to your calendar.</p>
+              <button id="empty-create-plan-btn" class="primary-btn empty-create-plan-btn" type="button">+ Create Your First Plan</button>
+            </div>
+          `;
+            return;
+        }
+
+        const activePlan = getActivePlan();
+
+        const listFrag = document.createDocumentFragment();
+        for (const plan of state.plans) {
+            const syncedCount = plan.steps.filter((s) => Array.isArray(s.linkedEntries) && s.linkedEntries.length > 0).length;
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `plan-card${plan.id === activePlan.id ? " is-active" : ""}`;
+            btn.dataset.planId = plan.id;
+            btn.innerHTML = `
+            <div class="plan-card-top">
+              <span class="plan-card-title">${escapeHtml(plan.title || "Untitled Plan")}</span>
+            </div>
+            <div class="plan-card-meta">
+              <span>${plan.steps.length} step${plan.steps.length === 1 ? "" : "s"}</span>
+              <span class="sync-pill${syncedCount > 0 ? " is-synced" : ""}">${syncedCount > 0 ? `${syncedCount} synced` : "Draft"}</span>
+            </div>
+          `;
+            listFrag.appendChild(btn);
+        }
+        dom.plansList.replaceChildren(listFrag);
+
+        const stepsRowsHtml = activePlan.steps
+            .map((step, index) => {
+                const safeFrom = step.fromDate && step.fromDate >= todayKey ? step.fromDate : todayKey;
+                const safeTo = step.toDate && step.toDate >= safeFrom ? step.toDate : safeFrom;
+                return `
+              <div class="plan-step-row" data-step-id="${step.id}">
+                <span class="step-index">${index + 1}</span>
+                <input
+                  class="step-title-input"
+                  type="text"
+                  data-step-field="title"
+                  value="${escapeHtml(step.title)}"
+                  placeholder="Step title..."
+                >
+                <div class="step-date-cell">
+                  <span class="step-mobile-label">From</span>
+                  <input
+                    class="field-pill"
+                    type="date"
+                    data-step-field="fromDate"
+                    aria-label="From date"
+                    min="${todayKey}"
+                    value="${safeFrom}"
+                  >
+                </div>
+                <div class="step-date-cell">
+                  <span class="step-mobile-label">To</span>
+                  <input
+                    class="field-pill"
+                    type="date"
+                    data-step-field="toDate"
+                    aria-label="To date"
+                    min="${safeFrom}"
+                    value="${safeTo}"
+                  >
+                </div>
+                <select class="field-pill" data-step-field="priority" aria-label="Priority">
+                  <option value="low"${step.priority === "low" ? " selected" : ""}>Low</option>
+                  <option value="medium"${step.priority === "medium" ? " selected" : ""}>Medium</option>
+                  <option value="high"${step.priority === "high" ? " selected" : ""}>High</option>
+                </select>
+                <div class="step-row-actions">
+                  <button class="row-action-btn" type="button" data-step-action="move-up" title="Move up" aria-label="Move step up">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="18 15 12 9 6 15"></polyline>
+                    </svg>
+                  </button>
+                  <button class="row-action-btn" type="button" data-step-action="move-down" title="Move down" aria-label="Move step down">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </button>
+                  <button class="row-action-btn is-danger" type="button" data-step-action="remove-step" title="Remove step" aria-label="Remove step">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                      <line x1="18" y1="6" x2="6" y2="18"></line>
+                      <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+            `;
+            })
+            .join("");
+
+        dom.planEditorContainer.innerHTML = `
+          <div class="plan-editor" data-plan-id="${activePlan.id}">
+            <div class="plan-editor-header">
+              <div class="plan-meta-inputs">
+                <input
+                  class="plan-title-input"
+                  type="text"
+                  data-plan-field="title"
+                  value="${escapeHtml(activePlan.title)}"
+                  placeholder="Plan title (e.g., Q1 Product Launch)"
+                >
+                <input
+                  class="plan-desc-input"
+                  type="text"
+                  data-plan-field="description"
+                  value="${escapeHtml(activePlan.description || "")}"
+                  placeholder="Add a brief goal or description for this plan..."
+                >
+              </div>
+              <div class="plan-header-actions">
+                <button type="button" class="btn-ghost" data-plan-action="save-template">Save Template</button>
+                <button type="button" class="btn-ghost is-danger" data-plan-action="delete-plan">Delete Plan</button>
+                <button type="button" class="primary-btn" data-plan-action="sync-calendar">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  <span>Sync to Calendar</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Quick Multi-Line Bulk Add -->
+            <div class="bulk-add-box">
+              <div class="bulk-add-header">
+                <span class="bulk-add-label">Quick Bulk Add (paste or type multiple lines at once)</span>
+              </div>
+              <textarea
+                id="bulk-steps-input"
+                class="bulk-add-textarea"
+                placeholder="One task per line — supports !high, !low, tomorrow to friday&#10;e.g.&#10;Define project scope !high&#10;Design sprint tomorrow to friday&#10;Review milestones next week"
+              ></textarea>
+              <div class="bulk-add-controls">
+                <div class="schedule-tools">
+                  <label for="plan-start-date" class="sync-start-label">Start Date:</label>
+                  <input id="plan-start-date" class="field-pill" type="date" min="${todayKey}" value="${todayKey}">
+                  <button type="button" class="btn-ghost" data-plan-action="distribute-daily">Spread Daily</button>
+                  <button type="button" class="btn-ghost" data-plan-action="set-all-date">Set All to Date</button>
+                </div>
+                <button type="button" class="btn-solid-sm" data-plan-action="add-bulk-lines">+ Add Lines to Plan</button>
+              </div>
+            </div>
+
+            <!-- Editable Steps List -->
+            <div class="plan-steps-header">
+              <span class="plan-steps-count">${activePlan.steps.length} Plan Step${activePlan.steps.length === 1 ? "" : "s"}</span>
+              <button type="button" class="btn-ghost" data-plan-action="add-single-step">+ Add Step</button>
+            </div>
+
+            ${activePlan.steps.length > 0 ? `
+              <div class="plan-steps-columns" aria-hidden="true">
+                <span>#</span>
+                <span>Step</span>
+                <span>From</span>
+                <span>To</span>
+                <span>Priority</span>
+                <span></span>
+              </div>
+            ` : ""}
+
+            <div id="plan-steps-list" class="plan-steps-list">
+              ${stepsRowsHtml}
+            </div>
+
+            <div class="plan-sync-footer">
+              <span class="plan-sync-hint">Edits save automatically. Sync anytime to add or update tasks across your calendar.</span>
+              <button type="button" class="primary-btn" data-plan-action="sync-calendar">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+                <span>Sync to Calendar</span>
+              </button>
+            </div>
+          </div>
+        `;
+    }
+
+    function bindPlannerEvents() {
+        dom.newPlanBtn.addEventListener("click", createNewPlan);
+
+        dom.plansList.addEventListener("click", (e) => {
+            const card = e.target.closest(".plan-card");
+            if (!card || !card.dataset.planId) return;
+            state.activePlanId = card.dataset.planId;
+            renderPlanner();
+        });
+
+        dom.templatesSection.addEventListener("click", (e) => {
+            const btn = e.target.closest("[data-tpl-action]");
+            if (!btn) return;
+            const action = btn.dataset.tplAction;
+            if (action === "load-starters") {
+                loadStarterTemplates();
+                return;
+            }
+            const card = btn.closest(".template-card");
+            if (!card || !card.dataset.tplId) return;
+            if (action === "use-template") {
+                instantiateTemplate(card.dataset.tplId);
+            } else if (action === "delete-template") {
+                state.templates = state.templates.filter((t) => t.id !== card.dataset.tplId);
+                ctx.scheduleSave();
+                renderTemplatesSidebar();
+                ctx.showToast("Template removed.");
+            }
+        });
+
+        dom.planEditorContainer.addEventListener("input", (e) => {
+            const plan = getActivePlan();
+            if (!plan) return;
+
+            const planField = e.target.dataset.planField;
+            if (planField) {
+                plan[planField] = e.target.value;
+                ctx.scheduleSave();
+                if (planField === "title") {
+                    const cardTitle = dom.plansList.querySelector(`.plan-card[data-plan-id="${plan.id}"] .plan-card-title`);
+                    if (cardTitle) cardTitle.textContent = plan.title.trim() || "Untitled Plan";
+                }
+                return;
+            }
+
+            const stepField = e.target.dataset.stepField;
+            if (stepField) {
+                const stepRow = e.target.closest(".plan-step-row");
+                if (!stepRow) return;
+                const step = plan.steps.find((s) => s.id === stepRow.dataset.stepId);
+                if (!step) return;
+
+                const todayKey = getTodayKey();
+                if (stepField === "fromDate") {
+                    const prevFrom = step.fromDate || todayKey;
+                    let newFrom = e.target.value || todayKey;
+                    if (newFrom < todayKey) {
+                        newFrom = todayKey;
+                        e.target.value = todayKey;
+                        ctx.showToast("Dates before today are not allowed.");
+                    }
+                    step.fromDate = newFrom;
+
+                    const toInput = stepRow.querySelector('[data-step-field="toDate"]');
+                    if (!step.toDate || step.toDate < newFrom || step.toDate === prevFrom) {
+                        step.toDate = newFrom;
+                        if (toInput) toInput.value = newFrom;
+                    }
+                    if (toInput) toInput.min = newFrom;
+                    ctx.scheduleSave();
+                    return;
+                }
+
+                if (stepField === "toDate") {
+                    const minFrom = step.fromDate && step.fromDate >= todayKey ? step.fromDate : todayKey;
+                    let newTo = e.target.value || minFrom;
+                    if (newTo < minFrom) {
+                        newTo = minFrom;
+                        e.target.value = minFrom;
+                        ctx.showToast("To date cannot be earlier than From date.");
+                    }
+                    step.toDate = newTo;
+                    ctx.scheduleSave();
+                    return;
+                }
+
+                step[stepField] = e.target.value;
+                ctx.scheduleSave();
+            }
+        });
+
+        dom.planEditorContainer.addEventListener("click", (e) => {
+            if (e.target.id === "empty-create-plan-btn") {
+                createNewPlan();
+                return;
+            }
+
+            const plan = getActivePlan();
+            if (!plan) return;
+            const todayKey = getTodayKey();
+
+            const actionBtn = e.target.closest("[data-plan-action]");
+            if (actionBtn) {
+                const action = actionBtn.dataset.planAction;
+
+                if (action === "delete-plan") {
+                    deletePlan(plan.id);
+                    return;
+                }
+
+                if (action === "save-template") {
+                    savePlanAsTemplate(plan);
+                    return;
+                }
+
+                if (action === "sync-calendar") {
+                    syncPlanToCalendar(plan);
+                    return;
+                }
+
+                if (action === "add-single-step") {
+                    const lastStep = plan.steps.length > 0 ? plan.steps[plan.steps.length - 1] : null;
+                    const lastDate =
+                        lastStep && lastStep.toDate && lastStep.toDate >= todayKey
+                            ? lastStep.toDate
+                            : lastStep && lastStep.fromDate && lastStep.fromDate >= todayKey
+                                ? lastStep.fromDate
+                                : todayKey;
+                    plan.steps.push({
+                        id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                        title: "",
+                        fromDate: lastDate,
+                        toDate: lastDate,
+                        priority: "medium",
+                        linkedEntries: []
+                    });
+                    ctx.scheduleSave();
+                    renderPlanner();
+                    const inputs = dom.planEditorContainer.querySelectorAll(".step-title-input");
+                    if (inputs.length > 0) inputs[inputs.length - 1].focus();
+                    return;
+                }
+
+                if (action === "add-bulk-lines") {
+                    const textarea = document.getElementById("bulk-steps-input");
+                    const startInput = document.getElementById("plan-start-date");
+                    if (!textarea) return;
+                    const lines = textarea.value
+                        .split(/\r?\n/)
+                        .map((l) => l.trim())
+                        .filter(Boolean);
+                    if (lines.length === 0) {
+                        ctx.showToast("Enter at least one line to add.");
+                        return;
+                    }
+                    const baseDate = startInput && startInput.value >= todayKey ? startInput.value : todayKey;
+                    for (const line of lines) {
+                        const parsed = parseQuickAdd(line, baseDate, baseDate);
+                        const stepFrom = parsed.fromDate >= todayKey ? parsed.fromDate : todayKey;
+                        const stepTo = parsed.toDate >= stepFrom ? parsed.toDate : stepFrom;
+                        plan.steps.push({
+                            id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                            title: parsed.title,
+                            fromDate: stepFrom,
+                            toDate: stepTo,
+                            priority: parsed.priority || "medium",
+                            linkedEntries: []
+                        });
+                    }
+                    ctx.scheduleSave();
+                    renderPlanner();
+                    ctx.showToast(`Added ${lines.length} step${lines.length === 1 ? "" : "s"} to plan.`);
+                    return;
+                }
+
+                if (action === "distribute-daily") {
+                    const startInput = document.getElementById("plan-start-date");
+                    const baseDate = startInput && startInput.value >= todayKey ? startInput.value : todayKey;
+                    plan.steps.forEach((step, idx) => {
+                        const d = addDays(baseDate, idx);
+                        step.fromDate = d;
+                        step.toDate = d;
+                    });
+                    ctx.scheduleSave();
+                    renderPlanner();
+                    ctx.showToast(`Distributed ${plan.steps.length} steps daily starting ${formatShortDate(baseDate)}.`);
+                    return;
+                }
+
+                if (action === "set-all-date") {
+                    const startInput = document.getElementById("plan-start-date");
+                    const baseDate = startInput && startInput.value >= todayKey ? startInput.value : todayKey;
+                    plan.steps.forEach((step) => {
+                        step.fromDate = baseDate;
+                        step.toDate = baseDate;
+                    });
+                    ctx.scheduleSave();
+                    renderPlanner();
+                    ctx.showToast(`Scheduled all steps on ${formatShortDate(baseDate)}.`);
+                    return;
+                }
+            }
+
+            const stepActionBtn = e.target.closest("[data-step-action]");
+            if (stepActionBtn) {
+                const stepRow = stepActionBtn.closest(".plan-step-row");
+                if (!stepRow) return;
+                const idx = plan.steps.findIndex((s) => s.id === stepRow.dataset.stepId);
+                if (idx === -1) return;
+
+                const stepAction = stepActionBtn.dataset.stepAction;
+                if (stepAction === "move-up" && idx > 0) {
+                    const [moved] = plan.steps.splice(idx, 1);
+                    plan.steps.splice(idx - 1, 0, moved);
+                    ctx.scheduleSave();
+                    renderPlanner();
+                } else if (stepAction === "move-down" && idx < plan.steps.length - 1) {
+                    const [moved] = plan.steps.splice(idx, 1);
+                    plan.steps.splice(idx + 1, 0, moved);
+                    ctx.scheduleSave();
+                    renderPlanner();
+                } else if (stepAction === "remove-step") {
+                    plan.steps.splice(idx, 1);
+                    ctx.scheduleSave();
+                    renderPlanner();
+                }
+            }
+        });
+    }
+
+    return {
+        updateNavBadge,
+        getStarterTemplates,
+        renderTemplatesSidebar,
+        renderPlanner,
+        bindPlannerEvents
+    };
+}

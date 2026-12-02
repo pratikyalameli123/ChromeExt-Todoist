@@ -1,0 +1,651 @@
+/* ==========================================================================
+   FILE: main.js
+   Application Controller, State, Theme Sync, Extension Hooks & Boot
+   ========================================================================== */
+
+import { Storage } from "./storage.js";
+import { toDateKey, fromDateKey, getTodayKey, addDays, formatFullDate } from "./dates.js";
+import { createTasksModule } from "./tasks.js";
+import { createCalendarModule } from "./calendar.js";
+import { createPlannerModule } from "./planner.js";
+
+const THEME_KEY = "minimalist_todo_theme_v1";
+
+const initialToday = getTodayKey();
+const initialDateObj = fromDateKey(initialToday);
+
+const state = {
+    data: { version: 1, tasks: {}, plans: [], templates: [], settings: {} },
+    plans: [],
+    templates: [],
+    activeView: "tasks",
+    activePlanId: null,
+    selectedDate: initialToday,
+    viewYear: initialDateObj.getFullYear(),
+    viewMonth: initialDateObj.getMonth(),
+    filter: "all",
+    searchQuery: "",
+    editingTaskId: null,
+    editingTaskDate: null,
+    expandedSubtasks: new Set(),
+    draggedTaskId: null,
+    undoPayload: null,
+    saveTimer: null,
+    toastTimer: null,
+    searchTimer: null,
+    lastTodayKey: initialToday,
+    lastGreetingStr: ""
+};
+
+const dom = {
+    greetingText: document.getElementById("greeting-text"),
+    todayFullDate: document.getElementById("today-full-date"),
+    navbarTabs: document.getElementById("navbar-tabs"),
+    navPlansBadge: document.getElementById("nav-plans-badge"),
+    tasksView: document.getElementById("tasks-view"),
+    plannerView: document.getElementById("planner-view"),
+    newPlanBtn: document.getElementById("new-plan-btn"),
+    plansList: document.getElementById("plans-list"),
+    templatesSection: document.getElementById("templates-section"),
+    planEditorContainer: document.getElementById("plan-editor-container"),
+    searchInput: document.getElementById("search-input"),
+    searchClear: document.getElementById("search-clear"),
+    saveTabBtn: document.getElementById("save-tab-btn"),
+    exportBtn: document.getElementById("export-btn"),
+    importBtn: document.getElementById("import-btn"),
+    importFileInput: document.getElementById("import-file-input"),
+    themeToggle: document.getElementById("theme-toggle"),
+    themeIconSun: document.getElementById("theme-icon-sun"),
+    themeIconMoon: document.getElementById("theme-icon-moon"),
+
+    selectedDateSubtitle: document.getElementById("selected-date-subtitle"),
+    selectedDateHeading: document.getElementById("selected-date-heading"),
+    moveUnfinishedBtn: document.getElementById("move-unfinished-btn"),
+    moveUnfinishedLabel: document.getElementById("move-unfinished-label"),
+
+    progressSection: document.getElementById("progress-section"),
+    progressFill: document.getElementById("progress-fill"),
+    progressLabel: document.getElementById("progress-label"),
+
+    filterGroup: document.getElementById("filter-group"),
+    countAll: document.getElementById("count-all"),
+    countActive: document.getElementById("count-active"),
+    countCompleted: document.getElementById("count-completed"),
+    openComposerBtn: document.getElementById("open-composer-btn"),
+
+    composerForm: document.getElementById("composer-form"),
+    composerTitle: document.getElementById("composer-title"),
+    quickParsePreview: document.getElementById("quick-parse-preview"),
+    composerNotes: document.getElementById("composer-notes"),
+    composerFromDate: document.getElementById("composer-from-date"),
+    composerToDate: document.getElementById("composer-to-date"),
+    composerPriority: document.getElementById("composer-priority"),
+    toggleNotesBtn: document.getElementById("toggle-notes-btn"),
+    cancelComposerBtn: document.getElementById("cancel-composer-btn"),
+
+    taskList: document.getElementById("task-list"),
+    emptyState: document.getElementById("empty-state"),
+
+    calMonthLabel: document.getElementById("cal-month-label"),
+    calTodayBtn: document.getElementById("cal-today-btn"),
+    calPrevBtn: document.getElementById("cal-prev-btn"),
+    calNextBtn: document.getElementById("cal-next-btn"),
+    calGrid: document.getElementById("cal-grid"),
+    calStreakPill: document.getElementById("cal-streak-pill"),
+    calMonthSummary: document.getElementById("cal-month-summary"),
+
+    toast: document.getElementById("toast"),
+    toastMessage: document.getElementById("toast-message"),
+    toastUndoBtn: document.getElementById("toast-undo-btn")
+};
+
+/* -------------------- Shared Module Context -------------------- */
+
+const ctx = {
+    state,
+    dom,
+    scheduleSave,
+    flushSaveNow,
+    showToast,
+    dismissToast,
+    selectDate,
+    switchView,
+    getTasksForDate: (...args) => tasksMod.getTasksForDate(...args),
+    setTasksForDate: (...args) => tasksMod.setTasksForDate(...args),
+    createTask: (...args) => tasksMod.createTask(...args),
+    calculateCompletionStreak: (...args) => tasksMod.calculateCompletionStreak(...args),
+    updateCalendarDayIndicator: (...args) => calendarMod.updateCalendarDayIndicator(...args)
+};
+
+const tasksMod = createTasksModule(ctx);
+const calendarMod = createCalendarModule(ctx);
+const plannerMod = createPlannerModule(ctx);
+
+/* -------------------- Chrome / Brave Extension Ready-Hooks -------------------- */
+
+const ExtensionBridge = {
+    isExtensionContext() {
+        return typeof chrome !== "undefined" && Boolean(chrome.runtime && chrome.runtime.id);
+    },
+
+    updateBadge() {
+        if (!this.isExtensionContext()) return;
+        try {
+            const todayTasks = tasksMod.getTasksForDate(getTodayKey());
+            const activeCount = todayTasks.filter((t) => !t.done).length;
+            const text = activeCount > 0 ? String(activeCount) : "";
+            const api = chrome.action || chrome.browserAction;
+            if (api && typeof api.setBadgeText === "function") {
+                if (typeof api.setBadgeBackgroundColor === "function") {
+                    api.setBadgeBackgroundColor({ color: "#2563eb" });
+                }
+                api.setBadgeText({ text });
+            }
+        } catch (_) {
+            // Safe no-op outside extension permissions
+        }
+    },
+
+    initSaveTabAction() {
+        if (!this.isExtensionContext()) return;
+        if (typeof chrome.tabs === "undefined" || typeof chrome.tabs.query !== "function") return;
+        dom.saveTabBtn.hidden = false;
+        dom.saveTabBtn.addEventListener("click", () => {
+            try {
+                chrome.tabs.query({ currentWindow: true }, (tabs) => {
+                    if (!Array.isArray(tabs) || tabs.length === 0) return;
+                    const activeTab =
+                        tabs.find((t) => t.active && t.url && !t.url.startsWith("chrome://") && !t.url.startsWith("brave://")) ||
+                        tabs.find((t) => t.url && !t.url.startsWith("chrome://") && !t.url.startsWith("brave://")) ||
+                        tabs.find((t) => t.active);
+
+                    if (!activeTab || !activeTab.title) {
+                        showToast("No active webpage tab found to save.");
+                        return;
+                    }
+
+                    const todayKey = getTodayKey();
+                    const created = tasksMod.createTask(todayKey, {
+                        title: activeTab.title,
+                        priority: "medium",
+                        repeat: "none",
+                        notes: activeTab.url || ""
+                    });
+
+                    if (created) {
+                        selectDate(todayKey);
+                        switchView("tasks");
+                        showToast(`Saved tab "${activeTab.title.slice(0, 42)}" to Today.`);
+                    }
+                });
+            } catch (_) {
+                showToast("Unable to access browser tab.");
+            }
+        });
+    }
+};
+
+/* -------------------- Persistence (Debounced 300ms) -------------------- */
+
+function syncPlansIntoDataset() {
+    state.data.plans = Array.isArray(state.plans) ? state.plans : [];
+    state.data.templates = Array.isArray(state.templates) ? state.templates : [];
+    ExtensionBridge.updateBadge();
+}
+
+function scheduleSave() {
+    syncPlansIntoDataset();
+    clearTimeout(state.saveTimer);
+    state.saveTimer = setTimeout(() => {
+        state.saveTimer = null;
+        Storage.save(state.data);
+    }, 300);
+}
+
+function flushSaveNow() {
+    syncPlansIntoDataset();
+    clearTimeout(state.saveTimer);
+    state.saveTimer = null;
+    return Storage.save(state.data);
+}
+
+/* -------------------- Theme Management -------------------- */
+
+function getEffectiveTheme() {
+    const attr = document.documentElement.getAttribute("data-theme");
+    if (attr === "light" || attr === "dark") return attr;
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+}
+
+function applyTheme(theme) {
+    if (theme === "light" || theme === "dark") {
+        document.documentElement.setAttribute("data-theme", theme);
+    } else {
+        document.documentElement.removeAttribute("data-theme");
+    }
+    const effective = getEffectiveTheme();
+    dom.themeIconSun.hidden = effective !== "dark";
+    dom.themeIconMoon.hidden = effective === "dark";
+}
+
+function initTheme() {
+    try {
+        const saved = localStorage.getItem(THEME_KEY);
+        applyTheme(saved === "light" || saved === "dark" ? saved : null);
+    } catch (_) {
+        applyTheme(null);
+    }
+
+    if (window.matchMedia) {
+        const mq = window.matchMedia("(prefers-color-scheme: dark)");
+        const handleChange = () => {
+            if (!document.documentElement.hasAttribute("data-theme")) {
+                applyTheme(null);
+            }
+        };
+        if (typeof mq.addEventListener === "function") {
+            mq.addEventListener("change", handleChange);
+        }
+    }
+}
+
+function toggleTheme() {
+    const next = getEffectiveTheme() === "dark" ? "light" : "dark";
+    applyTheme(next);
+    try {
+        localStorage.setItem(THEME_KEY, next);
+    } catch (_) {
+        // Ignore storage quota errors
+    }
+}
+
+/* -------------------- Greeting & Date Header -------------------- */
+
+function updateGreetingAndDate() {
+    const now = new Date();
+    const todayKey = toDateKey(now);
+    const hour = now.getHours();
+    const greeting =
+        hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+
+    if (greeting !== state.lastGreetingStr) {
+        dom.greetingText.textContent = greeting;
+        state.lastGreetingStr = greeting;
+    }
+
+    if (todayKey !== state.lastTodayKey) {
+        const wasOnOldToday = state.selectedDate === state.lastTodayKey;
+        state.lastTodayKey = todayKey;
+        tasksMod.rolloverUnfinishedPastTasks(todayKey);
+        if (wasOnOldToday) {
+            state.selectedDate = todayKey;
+            state.viewYear = now.getFullYear();
+            state.viewMonth = now.getMonth();
+        }
+        calendarMod.renderCalendar();
+        tasksMod.renderTaskList();
+    }
+
+    dom.todayFullDate.textContent = formatFullDate(todayKey);
+}
+
+/* -------------------- Toast Notifications -------------------- */
+
+function dismissToast() {
+    clearTimeout(state.toastTimer);
+    dom.toast.classList.remove("is-visible");
+}
+
+function showToast(message, undoCallback = null) {
+    clearTimeout(state.toastTimer);
+    dom.toastMessage.textContent = message;
+    dom.toastUndoBtn.textContent = "Undo";
+
+    if (typeof undoCallback === "function") {
+        state.undoPayload = undoCallback;
+        dom.toastUndoBtn.hidden = false;
+    } else {
+        state.undoPayload = null;
+        dom.toastUndoBtn.hidden = true;
+    }
+
+    dom.toast.classList.add("is-visible");
+    state.toastTimer = setTimeout(() => {
+        dom.toast.classList.remove("is-visible");
+        state.undoPayload = null;
+    }, 4500);
+}
+
+/* -------------------- View & Date Navigation -------------------- */
+
+function switchView(viewName) {
+    state.activeView = viewName === "planner" ? "planner" : "tasks";
+    const isPlanner = state.activeView === "planner";
+
+    dom.tasksView.hidden = isPlanner;
+    dom.plannerView.hidden = !isPlanner;
+
+    const tabs = dom.navbarTabs.querySelectorAll(".nav-tab");
+    for (const tab of tabs) {
+        const active = tab.dataset.view === state.activeView;
+        tab.classList.toggle("is-active", active);
+        if (active) tab.setAttribute("aria-current", "page");
+        else tab.removeAttribute("aria-current");
+    }
+
+    if (isPlanner) {
+        plannerMod.renderPlanner();
+    } else {
+        calendarMod.renderCalendar();
+        tasksMod.renderTaskList();
+    }
+}
+
+function selectDate(newDateKey) {
+    const prevDate = state.selectedDate;
+    state.selectedDate = newDateKey;
+    state.editingTaskId = null;
+    state.editingTaskDate = null;
+
+    const dt = fromDateKey(newDateKey);
+    const monthChanged = dt.getFullYear() !== state.viewYear || dt.getMonth() !== state.viewMonth;
+    state.viewYear = dt.getFullYear();
+    state.viewMonth = dt.getMonth();
+
+    const todayKey = getTodayKey();
+    if (!dom.composerForm.hidden) {
+        if (newDateKey < todayKey) {
+            tasksMod.closeComposer();
+        } else {
+            dom.composerFromDate.min = todayKey;
+            dom.composerFromDate.value = newDateKey;
+            dom.composerToDate.min = newDateKey;
+            dom.composerToDate.value = newDateKey;
+        }
+    }
+
+    if (monthChanged) {
+        calendarMod.renderCalendar();
+    } else {
+        const prevEl = dom.calGrid.querySelector(`.cal-day[data-date="${prevDate}"]`);
+        const nextEl = dom.calGrid.querySelector(`.cal-day[data-date="${newDateKey}"]`);
+        if (prevEl) {
+            prevEl.classList.remove("is-selected");
+            prevEl.removeAttribute("aria-selected");
+        }
+        if (nextEl) {
+            nextEl.classList.add("is-selected");
+            nextEl.setAttribute("aria-selected", "true");
+        }
+    }
+
+    tasksMod.renderTaskList();
+}
+
+/* -------------------- Global Event Listeners -------------------- */
+
+function bindEvents() {
+    dom.themeToggle.addEventListener("click", toggleTheme);
+
+    dom.navbarTabs.addEventListener("click", (e) => {
+        const tab = e.target.closest(".nav-tab");
+        if (!tab || !tab.dataset.view) return;
+        switchView(tab.dataset.view);
+    });
+
+    tasksMod.bindTaskEvents();
+    calendarMod.bindCalendarEvents();
+    plannerMod.bindPlannerEvents();
+
+    /* Debounced Search (~150ms) */
+    dom.searchInput.addEventListener("input", () => {
+        const val = dom.searchInput.value;
+        dom.searchClear.classList.toggle("is-visible", val.length > 0);
+        clearTimeout(state.searchTimer);
+        state.searchTimer = setTimeout(() => {
+            state.searchQuery = val;
+            if (state.activeView !== "tasks") {
+                switchView("tasks");
+            } else {
+                tasksMod.renderTaskList();
+            }
+        }, 150);
+    });
+
+    dom.searchClear.addEventListener("click", () => {
+        dom.searchInput.value = "";
+        dom.searchClear.classList.remove("is-visible");
+        state.searchQuery = "";
+        tasksMod.renderTaskList();
+        dom.searchInput.focus();
+    });
+
+    /* Export / Import JSON */
+    dom.exportBtn.addEventListener("click", async () => {
+        syncPlansIntoDataset();
+        const jsonStr = await Storage.exportData(state.data);
+        const blob = new Blob([jsonStr], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `tasks-backup-${getTodayKey()}.json`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("Exported tasks as JSON.");
+    });
+
+    dom.importBtn.addEventListener("click", () => {
+        dom.importFileInput.value = "";
+        dom.importFileInput.click();
+    });
+
+    dom.importFileInput.addEventListener("change", () => {
+        const file = dom.importFileInput.files && dom.importFileInput.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+            try {
+                const imported = await Storage.importData(String(reader.result || ""));
+                state.data = imported;
+                state.plans = Array.isArray(imported.plans) ? imported.plans : [];
+                state.templates = Array.isArray(imported.templates) ? imported.templates : [];
+                state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
+                const dateCount = tasksMod.getAllDateKeys().length;
+                const rolled = tasksMod.rolloverUnfinishedPastTasks(getTodayKey());
+                plannerMod.updateNavBadge();
+                ExtensionBridge.updateBadge();
+                if (state.activeView === "planner") {
+                    plannerMod.renderPlanner();
+                } else {
+                    calendarMod.renderCalendar();
+                    tasksMod.renderTaskList();
+                }
+                const extraNote = rolled.length > 0 ? ` (${rolled.length} unfinished rolled over to Today)` : "";
+                showToast(`Imported tasks across ${dateCount} date${dateCount === 1 ? "" : "s"}${extraNote}.`);
+            } catch (err) {
+                showToast(err && err.message ? err.message : "Could not import JSON file.");
+            }
+        };
+        reader.readAsText(file);
+    });
+
+    dom.toastUndoBtn.addEventListener("click", () => {
+        if (typeof state.undoPayload === "function") {
+            const fn = state.undoPayload;
+            state.undoPayload = null;
+            fn();
+        }
+    });
+
+    /* Global Keyboard Shortcuts */
+    document.addEventListener("keydown", (e) => {
+        const target = e.target;
+        const isTyping =
+            target &&
+            (target.tagName === "INPUT" ||
+                target.tagName === "TEXTAREA" ||
+                target.tagName === "SELECT" ||
+                target.isContentEditable);
+
+        if (e.key === "Escape") {
+            if (!dom.composerForm.hidden) {
+                tasksMod.closeComposer();
+                return;
+            }
+            if (state.editingTaskId) {
+                state.editingTaskId = null;
+                state.editingTaskDate = null;
+                tasksMod.renderTaskList();
+                return;
+            }
+            if (dom.searchInput.value) {
+                dom.searchInput.value = "";
+                dom.searchClear.classList.remove("is-visible");
+                state.searchQuery = "";
+                tasksMod.renderTaskList();
+                return;
+            }
+            if (isTyping) {
+                target.blur();
+            }
+            return;
+        }
+
+        if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+
+        if (e.key === "/") {
+            e.preventDefault();
+            dom.searchInput.focus();
+            dom.searchInput.select();
+            return;
+        }
+
+        if (state.activeView === "planner") {
+            return;
+        }
+
+        if (e.key === "n" || e.key === "N") {
+            e.preventDefault();
+            tasksMod.openComposer();
+            return;
+        }
+
+        if (e.key === "t" || e.key === "T") {
+            e.preventDefault();
+            selectDate(getTodayKey());
+            return;
+        }
+
+        if (e.key === "ArrowLeft") {
+            e.preventDefault();
+            selectDate(addDays(state.selectedDate, -1));
+        } else if (e.key === "ArrowRight") {
+            e.preventDefault();
+            selectDate(addDays(state.selectedDate, 1));
+        } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            selectDate(addDays(state.selectedDate, -7));
+        } else if (e.key === "ArrowDown") {
+            e.preventDefault();
+            selectDate(addDays(state.selectedDate, 7));
+        }
+    });
+
+    /* Flush pending writes when tab hides or page unloads */
+    document.addEventListener("visibilitychange", () => {
+        if (document.visibilityState === "hidden" && state.saveTimer) {
+            flushSaveNow();
+        }
+    });
+
+    window.addEventListener("pagehide", () => {
+        if (state.saveTimer) {
+            flushSaveNow();
+        }
+    });
+}
+
+/* -------------------- Multi-Tab Sync -------------------- */
+
+function bindExternalSync() {
+    Storage.onExternalChange(async () => {
+        clearTimeout(state.saveTimer);
+        state.saveTimer = null;
+        const fresh = await Storage.load();
+        state.data = fresh;
+        state.plans = Array.isArray(fresh.plans) ? fresh.plans : [];
+        state.templates = Array.isArray(fresh.templates) ? fresh.templates : [];
+        if (!state.plans.some((p) => p.id === state.activePlanId)) {
+            state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
+        }
+        state.editingTaskId = null;
+        state.editingTaskDate = null;
+
+        plannerMod.updateNavBadge();
+        ExtensionBridge.updateBadge();
+        if (state.activeView === "planner") {
+            plannerMod.renderPlanner();
+        } else {
+            calendarMod.renderCalendar();
+            tasksMod.renderTaskList();
+        }
+    });
+}
+
+/* -------------------- Boot Application -------------------- */
+
+async function init() {
+    initTheme();
+    const loadedDataset = await Storage.load();
+    state.data = loadedDataset;
+    state.plans = Array.isArray(loadedDataset.plans) ? loadedDataset.plans : [];
+    state.templates = Array.isArray(loadedDataset.templates) ? loadedDataset.templates : [];
+    state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
+
+    if (state.templates.length === 0) {
+        state.templates = plannerMod.getStarterTemplates();
+        scheduleSave();
+    }
+
+    ExtensionBridge.initSaveTabAction();
+    const rollover = tasksMod.rolloverUnfinishedPastTasks(initialToday);
+    updateGreetingAndDate();
+    plannerMod.updateNavBadge();
+    ExtensionBridge.updateBadge();
+    setInterval(updateGreetingAndDate, 30000);
+    calendarMod.renderCalendar();
+    tasksMod.renderTaskList();
+    bindEvents();
+    bindExternalSync();
+
+    if (rollover.length > 0) {
+        showToast(
+            `Moved ${rollover.length} unfinished task${rollover.length === 1 ? "" : "s"} from earlier dates to Today.`,
+            () => {
+                const todayKey = getTodayKey();
+                const movedIds = new Set(rollover.map((entry) => entry.task.id));
+                const remainingToday = tasksMod.getTasksForDate(todayKey).filter((t) => !movedIds.has(t.id));
+                tasksMod.setTasksForDate(todayKey, remainingToday);
+
+                const affectedDates = new Set([todayKey]);
+                for (const entry of rollover) {
+                    affectedDates.add(entry.fromDate);
+                    tasksMod.setTasksForDate(entry.fromDate, [...tasksMod.getTasksForDate(entry.fromDate), entry.task]);
+                }
+
+                scheduleSave();
+                for (const d of affectedDates) {
+                    calendarMod.updateCalendarDayIndicator(d);
+                }
+                tasksMod.renderTaskList();
+                dismissToast();
+            }
+        );
+    }
+}
+
+init();
