@@ -37,65 +37,55 @@ export function createCalendarModule(ctx) {
     }
 
     function getDateTaskStatus(dateKey, todayKey) {
-        const tasks = ctx.getTasksForDate(dateKey);
-        if (tasks.length === 0) return { count: 0, hasOverdue: false, allDone: false };
-        const hasOverdue = dateKey < todayKey && tasks.some((t) => !t.done);
-        const allDone = tasks.every((t) => t.done);
-        return { count: tasks.length, hasOverdue, allDone };
+        return ctx.getDaySummary(dateKey, todayKey);
     }
 
-    function updateStatsCard() {
+    function updateStatsCard(bestStreak) {
         if (!dom.statWeekDone || !dom.statWeekRate || !dom.statBestStreak) return;
         const todayKey = getTodayKey();
         const weekKeys = getWeekDates(todayKey);
         let weekTotal = 0;
         let weekDone = 0;
         for (const dKey of weekKeys) {
-            const list = ctx.getTasksForDate(dKey);
-            weekTotal += list.length;
-            for (const t of list) {
-                if (t.done) weekDone++;
-            }
+            const summary = ctx.getDaySummary(dKey, todayKey);
+            weekTotal += summary.count;
+            weekDone += summary.doneCount;
         }
         const rate = weekTotal > 0 ? Math.round((weekDone / weekTotal) * 100) : 0;
-        const best = ctx.calculateBestStreak();
         dom.statWeekDone.textContent = String(weekDone);
         dom.statWeekRate.textContent = `${rate}%`;
-        dom.statBestStreak.textContent = `${best}d`;
+        dom.statBestStreak.textContent = `${bestStreak}d`;
     }
 
     function updateCalendarMonthSummary() {
+        const todayKey = getTodayKey();
         let openTasks = 0;
         let doneTasks = 0;
         if (state.calView === "week") {
             for (const dateKey of getWeekDates(state.selectedDate)) {
-                const list = ctx.getTasksForDate(dateKey);
-                for (const t of list) {
-                    if (t.done) doneTasks++;
-                    else openTasks++;
-                }
+                const summary = ctx.getDaySummary(dateKey, todayKey);
+                doneTasks += summary.doneCount;
+                openTasks += summary.count - summary.doneCount;
             }
         } else {
             const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
+            const ymPrefix = `${state.viewYear}-${pad2(state.viewMonth + 1)}-`;
             for (let day = 1; day <= daysInMonth; day++) {
-                const dateKey = `${state.viewYear}-${pad2(state.viewMonth + 1)}-${pad2(day)}`;
-                const list = ctx.getTasksForDate(dateKey);
-                for (const t of list) {
-                    if (t.done) doneTasks++;
-                    else openTasks++;
-                }
+                const summary = ctx.getDaySummary(`${ymPrefix}${pad2(day)}`, todayKey);
+                doneTasks += summary.doneCount;
+                openTasks += summary.count - summary.doneCount;
             }
         }
         dom.calMonthSummary.textContent = `${openTasks} open · ${doneTasks} done`;
 
-        const streak = ctx.calculateCompletionStreak();
-        if (streak > 0) {
+        const { currentStreak, bestStreak } = ctx.getStreaks();
+        if (currentStreak > 0) {
             dom.calStreakPill.hidden = false;
-            dom.calStreakPill.textContent = `${streak}d streak`;
+            dom.calStreakPill.textContent = `${currentStreak}d streak`;
         } else {
             dom.calStreakPill.hidden = true;
         }
-        updateStatsCard();
+        updateStatsCard(bestStreak);
     }
 
     function updateCalendarDayIndicator(dateKey) {

@@ -4,6 +4,8 @@
    ========================================================================== */
 
 import {
+    pad2,
+    toDateKey,
     fromDateKey,
     getTodayKey,
     addDays,
@@ -179,6 +181,69 @@ export function buildMarkdownExport(data, clock24h = false) {
 export function createTasksModule(ctx) {
     const { state, dom } = ctx;
 
+    let tasksRevision = 0;
+    let cachedTasksRef = null;
+    let cachedRevision = -1;
+    let cachedRepeating = [];
+    let lastTagBarSig = null;
+
+    function invalidateTaskCache() {
+        tasksRevision += 1;
+        lastTagBarSig = null;
+    }
+
+    function getRepeatingIndex() {
+        const tasksMap = state.data.tasks;
+        if (cachedTasksRef === tasksMap && cachedRevision === tasksRevision) {
+            return cachedRepeating;
+        }
+        const list = [];
+        if (tasksMap) {
+            for (const [originDate, dayList] of Object.entries(tasksMap)) {
+                if (!DATE_KEY_RE.test(originDate) || !Array.isArray(dayList)) continue;
+                for (const task of dayList) {
+                    if (!isRepeatingTask(task)) continue;
+                    const start = task.fromDate || originDate;
+                    const startDt = fromDateKey(start);
+                    let daysMask = 0;
+                    if (task.repeat.type === "custom" && Array.isArray(task.repeat.days)) {
+                        for (const d of task.repeat.days) {
+                            if (d >= 0 && d <= 6) daysMask |= (1 << d);
+                        }
+                    }
+                    list.push({
+                        task,
+                        originDate,
+                        start,
+                        originDow: startDt.getDay(),
+                        originDay: Number(start.slice(8, 10)),
+                        daysMask
+                    });
+                }
+            }
+        }
+        cachedTasksRef = tasksMap;
+        cachedRevision = tasksRevision;
+        cachedRepeating = list;
+        return list;
+    }
+
+    function matchesRepeatEntryFast(entry, dateKey, dow, year, monthIdx, dayNum) {
+        if (dateKey < entry.start) return false;
+        const type = entry.task.repeat.type;
+        if (type === "daily") return true;
+        if (type === "weekdays") return dow >= 1 && dow <= 5;
+        if (type === "weekly") return dow === entry.originDow;
+        if (type === "monthly") {
+            const maxDay = new Date(year, monthIdx + 1, 0).getDate();
+            return dayNum === (entry.originDay < maxDay ? entry.originDay : maxDay);
+        }
+        if (type === "custom") {
+            return (entry.daysMask & (1 << dow)) !== 0;
+        }
+        return false;
+    }
+
     /* -------------------- Data Access Helpers -------------------- */
 
     function getAllDateKeys() {
@@ -193,23 +258,66 @@ export function createTasksModule(ctx) {
     }
 
     function getTasksForDate(dateKey) {
-        const stored = getStoredTasksForDate(dateKey).filter((t) => !isRepeatingTask(t));
-        const occurrences = [];
-        for (const originDate of getAllDateKeys()) {
-            const dayList = getStoredTasksForDate(originDate);
-            for (const task of dayList) {
-                if (!isRepeatingTask(task)) continue;
-                if (matchesRepeatRule(task, originDate, dateKey)) {
-                    occurrences.push({
-                        ...task,
-                        done: Boolean(task.completedDates && task.completedDates[dateKey]),
-                        _originDate: originDate,
-                        _isRepeatOccurrence: true
-                    });
+        const stored = getStoredTasksForDate(dateKey);
+        const regular = [];
+        for (const t of stored) {
+            if (!isRepeatingTask(t)) regular.push(t);
+        }
+
+        const repeating = getRepeatingIndex();
+        if (repeating.length === 0) return regular;
+
+        const year = Number(dateKey.slice(0, 4));
+        const monthIdx = Number(dateKey.slice(5, 7)) - 1;
+        const dayNum = Number(dateKey.slice(8, 10));
+        const dow = new Date(year, monthIdx, dayNum, 12, 0, 0, 0).getDay();
+
+        for (const entry of repeating) {
+            if (matchesRepeatEntryFast(entry, dateKey, dow, year, monthIdx, dayNum)) {
+                regular.push({
+                    ...entry.task,
+                    done: Boolean(entry.task.completedDates && entry.task.completedDates[dateKey]),
+                    _originDate: entry.originDate,
+                    _isRepeatOccurrence: true
+                });
+            }
+        }
+        return regular;
+    }
+
+    function getDaySummary(dateKey, todayKey) {
+        const stored = getStoredTasksForDate(dateKey);
+        let count = 0;
+        let doneCount = 0;
+
+        for (const t of stored) {
+            if (isRepeatingTask(t)) continue;
+            count++;
+            if (t.done) doneCount++;
+        }
+
+        const repeating = getRepeatingIndex();
+        if (repeating.length > 0) {
+            const year = Number(dateKey.slice(0, 4));
+            const monthIdx = Number(dateKey.slice(5, 7)) - 1;
+            const dayNum = Number(dateKey.slice(8, 10));
+            const dow = new Date(year, monthIdx, dayNum, 12, 0, 0, 0).getDay();
+            for (const entry of repeating) {
+                if (matchesRepeatEntryFast(entry, dateKey, dow, year, monthIdx, dayNum)) {
+                    count++;
+                    if (entry.task.completedDates && entry.task.completedDates[dateKey]) {
+                        doneCount++;
+                    }
                 }
             }
         }
-        return [...stored, ...occurrences];
+
+        return {
+            count,
+            doneCount,
+            hasOverdue: count > 0 && dateKey < todayKey && doneCount < count,
+            allDone: count > 0 && doneCount === count
+        };
     }
 
     function findTaskSource(taskId, dateKey) {
@@ -218,11 +326,13 @@ export function createTasksModule(ctx) {
         if (localIdx !== -1) {
             return { list: localList, idx: localIdx, task: localList[localIdx], originDate: dateKey };
         }
-        for (const originDate of getAllDateKeys()) {
-            const list = getStoredTasksForDate(originDate);
-            const idx = list.findIndex((t) => t.id === taskId && isRepeatingTask(t));
-            if (idx !== -1) {
-                return { list, idx, task: list[idx], originDate };
+        for (const entry of getRepeatingIndex()) {
+            if (entry.task.id === taskId) {
+                const list = getStoredTasksForDate(entry.originDate);
+                const idx = list.findIndex((t) => t.id === taskId);
+                if (idx !== -1) {
+                    return { list, idx, task: list[idx], originDate: entry.originDate };
+                }
             }
         }
         return null;
@@ -235,6 +345,7 @@ export function createTasksModule(ctx) {
         } else {
             state.data.tasks[dateKey] = tasksArray;
         }
+        invalidateTaskCache();
     }
 
     function createTask(dateKey, payload) {
@@ -356,44 +467,71 @@ export function createTasksModule(ctx) {
 
     /* -------------------- Habit Completion Streak -------------------- */
 
-    function calculateCompletionStreak() {
+    function getStreaks() {
         const todayKey = getTodayKey();
-        let streak = 0;
+        const tasksMap = state.data.tasks || {};
+        const repeating = getRepeatingIndex();
+        const hasRepeating = repeating.length > 0;
 
-        const todayTasks = getTasksForDate(todayKey);
-        if (todayTasks.length > 0 && todayTasks.every((t) => t.done)) {
-            streak += 1;
-        }
+        // Compute currentStreak and bestStreak in a single backward 366-day walk using one Date
+        let currentStreak = 0;
+        let currentBroken = false;
+        let bestStreak = 0;
+        let currentRun = 0;
 
-        let cursor = addDays(todayKey, -1);
-        for (let i = 0; i < 365; i++) {
-            const dayTasks = getTasksForDate(cursor);
-            if (dayTasks.length > 0 && dayTasks.every((t) => t.done)) {
-                streak += 1;
-                cursor = addDays(cursor, -1);
-            } else {
-                break;
+        const dt = fromDateKey(todayKey);
+        for (let i = 0; i <= 365; i++) {
+            const year = dt.getFullYear();
+            const monthIdx = dt.getMonth();
+            const dayNum = dt.getDate();
+            const key = `${year}-${pad2(monthIdx + 1)}-${pad2(dayNum)}`;
+
+            let count = 0;
+            let doneCount = 0;
+            const stored = tasksMap[key];
+            if (Array.isArray(stored)) {
+                for (const t of stored) {
+                    if (isRepeatingTask(t)) continue;
+                    count++;
+                    if (t.done) doneCount++;
+                }
             }
+
+            if (hasRepeating) {
+                const dow = dt.getDay();
+                for (const entry of repeating) {
+                    if (matchesRepeatEntryFast(entry, key, dow, year, monthIdx, dayNum)) {
+                        count++;
+                        if (entry.task.completedDates && entry.task.completedDates[key]) {
+                            doneCount++;
+                        }
+                    }
+                }
+            }
+
+            const dayAllDone = count > 0 && doneCount === count;
+            if (dayAllDone) {
+                currentRun += 1;
+                if (currentRun > bestStreak) bestStreak = currentRun;
+                if (!currentBroken) currentStreak += 1;
+            } else {
+                currentRun = 0;
+                // Today incomplete does not break yesterday's streak until we pass today (i > 0)
+                if (i > 0) currentBroken = true;
+            }
+
+            dt.setDate(dayNum - 1);
         }
-        return streak;
+
+        return { currentStreak, bestStreak };
+    }
+
+    function calculateCompletionStreak() {
+        return getStreaks().currentStreak;
     }
 
     function calculateBestStreak() {
-        const todayKey = getTodayKey();
-        let best = 0;
-        let run = 0;
-        let cursor = addDays(todayKey, -365);
-        for (let i = 0; i <= 365; i++) {
-            const dayTasks = getTasksForDate(cursor);
-            if (dayTasks.length > 0 && dayTasks.every((t) => t.done)) {
-                run += 1;
-                if (run > best) best = run;
-            } else {
-                run = 0;
-            }
-            cursor = addDays(cursor, 1);
-        }
-        return best;
+        return getStreaks().bestStreak;
     }
 
     /* -------------------- Composer (Quick-Add) -------------------- */
@@ -483,15 +621,15 @@ export function createTasksModule(ctx) {
 
     function getOverdueSummary() {
         const todayKey = getTodayKey();
+        const tasksMap = state.data.tasks || {};
         let count = 0;
         let earliestDate = "";
-        for (const dKey of getAllDateKeys()) {
-            if (dKey >= todayKey) break;
-            const list = getStoredTasksForDate(dKey);
+        for (const [dKey, list] of Object.entries(tasksMap)) {
+            if (dKey >= todayKey || !DATE_KEY_RE.test(dKey) || !Array.isArray(list)) continue;
             for (const t of list) {
                 if (!t.done && !isRepeatingTask(t)) {
                     count++;
-                    if (!earliestDate) earliestDate = dKey;
+                    if (!earliestDate || dKey < earliestDate) earliestDate = dKey;
                 }
             }
         }
@@ -894,8 +1032,10 @@ export function createTasksModule(ctx) {
 
     function getAllTags() {
         const tagSet = new Set();
-        for (const dKey of getAllDateKeys()) {
-            for (const task of getStoredTasksForDate(dKey)) {
+        const tasksMap = state.data.tasks || {};
+        for (const list of Object.values(tasksMap)) {
+            if (!Array.isArray(list)) continue;
+            for (const task of list) {
                 if (Array.isArray(task.tags)) {
                     for (const tag of task.tags) {
                         if (tag) tagSet.add(tag);
@@ -912,6 +1052,10 @@ export function createTasksModule(ctx) {
         if (state.activeTag && !allTags.includes(state.activeTag)) {
             state.activeTag = "";
         }
+        const sig = `${allTags.join(",")}|${state.activeTag}`;
+        if (sig === lastTagBarSig) return;
+        lastTagBarSig = sig;
+
         if (allTags.length === 0) {
             dom.tagFilterBar.hidden = true;
             dom.tagFilterBar.replaceChildren();
@@ -1939,10 +2083,12 @@ export function createTasksModule(ctx) {
     return {
         getAllDateKeys,
         getTasksForDate,
+        getDaySummary,
         setTasksForDate,
         createTask,
         createTaskRange,
         rolloverUnfinishedPastTasks,
+        getStreaks,
         calculateCompletionStreak,
         calculateBestStreak,
         incrementTaskPomo,
