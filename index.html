@@ -205,6 +205,23 @@
                                 <option value="high">High priority</option>
                             </select>
                             <input id="composer-time" class="field-pill time-pill-input" type="time" aria-label="Optional time">
+                            <select id="composer-repeat" class="field-pill" aria-label="Repeat">
+                                <option value="none" selected>No repeat</option>
+                                <option value="daily">Daily</option>
+                                <option value="weekdays">Weekdays</option>
+                                <option value="weekly">Weekly</option>
+                                <option value="monthly">Monthly</option>
+                                <option value="custom">Custom days</option>
+                            </select>
+                            <div id="composer-repeat-days" class="repeat-days-group" hidden>
+                                <label class="repeat-day-chip"><input type="checkbox" value="0"><span>S</span></label>
+                                <label class="repeat-day-chip"><input type="checkbox" value="1"><span>M</span></label>
+                                <label class="repeat-day-chip"><input type="checkbox" value="2"><span>T</span></label>
+                                <label class="repeat-day-chip"><input type="checkbox" value="3"><span>W</span></label>
+                                <label class="repeat-day-chip"><input type="checkbox" value="4"><span>T</span></label>
+                                <label class="repeat-day-chip"><input type="checkbox" value="5"><span>F</span></label>
+                                <label class="repeat-day-chip"><input type="checkbox" value="6"><span>S</span></label>
+                            </div>
                             <button id="toggle-notes-btn" class="btn-ghost" type="button">+ Note</button>
                         </div>
 

@@ -72,7 +72,22 @@ export function parseQuickAdd(rawText, fallbackFromKey, fallbackToKey = fallback
     let parsedTo = fallbackToKey >= parsedFrom ? fallbackToKey : parsedFrom;
     let parsedPriority = null;
     let parsedTime = "";
+    let parsedRepeat = null;
     let hasParsedMeta = false;
+
+    // Repeat token ("every day", "daily", "every weekday", "weekdays", "every week", "weekly", "every month", "monthly")
+    text = text.replace(
+        /(?:^|\s)(every\s+weekday|weekdays|every\s+day|daily|every\s+week|weekly|every\s+month|monthly)(?=\s|$)/i,
+        (_, rTok) => {
+            const lower = rTok.toLowerCase().replace(/\s+/g, " ");
+            if (lower === "every day" || lower === "daily") parsedRepeat = { type: "daily", days: [] };
+            else if (lower === "every weekday" || lower === "weekdays") parsedRepeat = { type: "weekdays", days: [] };
+            else if (lower === "every week" || lower === "weekly") parsedRepeat = { type: "weekly", days: [] };
+            else if (lower === "every month" || lower === "monthly") parsedRepeat = { type: "monthly", days: [] };
+            hasParsedMeta = true;
+            return " ";
+        }
+    );
 
     // Time token ("at 2pm", "at 14:30", "@9:30am", "2:30pm", "14:30")
     text = text.replace(
@@ -193,6 +208,7 @@ export function parseQuickAdd(rawText, fallbackFromKey, fallbackToKey = fallback
         toDate: parsedTo,
         priority: parsedPriority,
         time: parsedTime,
+        repeat: parsedRepeat,
         hasParsedMeta
     };
 }

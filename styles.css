@@ -2026,3 +2026,53 @@ textarea:focus-visible {
     color: var(--accent);
     background: var(--accent-soft);
 }
+
+.meta-badge-repeat {
+    color: var(--text-muted);
+    background: var(--surface-subtle);
+}
+
+.repeat-days-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.repeat-days-group[hidden] {
+    display: none;
+}
+
+.repeat-day-chip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.repeat-day-chip input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.repeat-day-chip span {
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.72rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    background: var(--surface-subtle);
+    border: 1px solid var(--border);
+    transition: background var(--ease), color var(--ease), border-color var(--ease);
+}
+
+.repeat-day-chip input:checked + span {
+    background: var(--accent);
+    color: var(--accent-fg);
+    border-color: var(--accent);
+}

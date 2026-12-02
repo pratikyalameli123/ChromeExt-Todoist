@@ -5,12 +5,13 @@
    Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], settings: {} }
    ========================================================================== */
 
-const CURRENT_VERSION = 2;
+const CURRENT_VERSION = 3;
 const STORAGE_KEY = "minimalist_todo_data_v2";
 const LEGACY_STORAGE_KEY = "minimalist_todo_data_v1";
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const VALID_PRIORITIES = new Set(["low", "medium", "high"]);
+const VALID_REPEAT_TYPES = new Set(["none", "daily", "weekly", "monthly", "weekdays", "custom"]);
 
 let memoryData = createEmptyDataset();
 let lastSerialized = "";
@@ -63,6 +64,31 @@ function sanitizeSubtasks(rawList) {
     return clean;
 }
 
+function sanitizeRepeat(rawRepeat) {
+    if (!rawRepeat) return { type: "none", days: [] };
+    if (typeof rawRepeat === "string") {
+        const type = VALID_REPEAT_TYPES.has(rawRepeat) ? rawRepeat : "none";
+        return { type, days: [] };
+    }
+    if (typeof rawRepeat !== "object") return { type: "none", days: [] };
+    const type = VALID_REPEAT_TYPES.has(rawRepeat.type) ? rawRepeat.type : "none";
+    const days = type === "custom" && Array.isArray(rawRepeat.days)
+        ? [...new Set(rawRepeat.days.map(Number).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))].sort((a, b) => a - b)
+        : [];
+    return { type: type === "custom" && days.length === 0 ? "none" : type, days };
+}
+
+function sanitizeCompletedDates(rawMap) {
+    const clean = {};
+    if (!rawMap || typeof rawMap !== "object" || Array.isArray(rawMap)) return clean;
+    for (const [k, v] of Object.entries(rawMap)) {
+        if (DATE_KEY_RE.test(k) && v) {
+            clean[k] = true;
+        }
+    }
+    return clean;
+}
+
 function sanitizeTask(raw, fallbackDateKey = "") {
     if (!raw || typeof raw !== "object") return null;
     const title = typeof raw.title === "string" ? raw.title.trim() : "";
@@ -79,8 +105,10 @@ function sanitizeTask(raw, fallbackDateKey = "") {
     const rawTime = typeof raw.time === "string" && TIME_RE.test(raw.time.trim())
         ? raw.time.trim()
         : "";
+    const repeat = sanitizeRepeat(raw.repeat);
+    const completedDates = sanitizeCompletedDates(raw.completedDates);
 
-    // Preserve unknown extra fields (e.g., repeat, tags)
+    // Preserve unknown extra fields (e.g., tags)
     return {
         ...raw,
         id: typeof raw.id === "string" && raw.id ? raw.id : `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -89,6 +117,8 @@ function sanitizeTask(raw, fallbackDateKey = "") {
         focused: Boolean(raw.focused),
         priority: VALID_PRIORITIES.has(raw.priority) ? raw.priority : "medium",
         time: rawTime,
+        repeat,
+        completedDates,
         fromDate: rawFrom,
         toDate: normalizedTo,
         rangeGroupId: typeof raw.rangeGroupId === "string" ? raw.rangeGroupId : "",
@@ -200,9 +230,9 @@ function migrate(raw) {
                 ? { ...raw.settings }
                 : {}
         };
-        // v1 -> v2: ensure time field is normalized on all tasks
-        if (working.version < 2) {
-            working.version = 2;
+        // v1 -> v2 -> v3: normalize task time, repeat rules, and per-date completions
+        if (working.version < CURRENT_VERSION) {
+            working.version = CURRENT_VERSION;
         }
         return working;
     }

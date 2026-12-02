@@ -17,11 +17,12 @@ export function createCalendarModule(ctx) {
     }
 
     function updateCalendarMonthSummary() {
-        const monthPrefix = `${state.viewYear}-${pad2(state.viewMonth + 1)}-`;
+        const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
         let openTasks = 0;
         let doneTasks = 0;
-        for (const [dateKey, list] of Object.entries(state.data.tasks || {})) {
-            if (!dateKey.startsWith(monthPrefix) || !Array.isArray(list)) continue;
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dateKey = `${state.viewYear}-${pad2(state.viewMonth + 1)}-${pad2(day)}`;
+            const list = ctx.getTasksForDate(dateKey);
             for (const t of list) {
                 if (t.done) doneTasks++;
                 else openTasks++;

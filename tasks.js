@@ -16,6 +16,44 @@ import {
 import { parseQuickAdd } from "./parser.js";
 
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+const SHORT_DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+export function isRepeatingTask(task) {
+    return Boolean(task && task.repeat && task.repeat.type && task.repeat.type !== "none");
+}
+
+export function matchesRepeatRule(task, originDate, dateKey) {
+    if (!isRepeatingTask(task)) return false;
+    const start = task.fromDate || originDate;
+    if (!start || dateKey < start) return false;
+    const { type, days } = task.repeat;
+    if (type === "daily") return true;
+    const dow = fromDateKey(dateKey).getDay();
+    if (type === "weekdays") return dow >= 1 && dow <= 5;
+    if (type === "weekly") return dow === fromDateKey(start).getDay();
+    if (type === "monthly") {
+        const originDay = Number(start.slice(8, 10));
+        const dt = fromDateKey(dateKey);
+        const maxDay = new Date(dt.getFullYear(), dt.getMonth() + 1, 0).getDate();
+        return dt.getDate() === Math.min(originDay, maxDay);
+    }
+    if (type === "custom") {
+        return Array.isArray(days) && days.includes(dow);
+    }
+    return false;
+}
+
+export function formatRepeatLabel(repeat) {
+    if (!repeat || !repeat.type || repeat.type === "none") return "";
+    if (repeat.type === "daily") return "Daily";
+    if (repeat.type === "weekdays") return "Weekdays";
+    if (repeat.type === "weekly") return "Weekly";
+    if (repeat.type === "monthly") return "Monthly";
+    if (repeat.type === "custom" && Array.isArray(repeat.days) && repeat.days.length > 0) {
+        return repeat.days.map((d) => SHORT_DAY_NAMES[d]).filter(Boolean).join(", ");
+    }
+    return "";
+}
 
 export function createTasksModule(ctx) {
     const { state, dom } = ctx;
@@ -28,9 +66,45 @@ export function createTasksModule(ctx) {
             .sort();
     }
 
-    function getTasksForDate(dateKey) {
+    function getStoredTasksForDate(dateKey) {
         const tasksMap = state.data.tasks || {};
         return Array.isArray(tasksMap[dateKey]) ? tasksMap[dateKey] : [];
+    }
+
+    function getTasksForDate(dateKey) {
+        const stored = getStoredTasksForDate(dateKey).filter((t) => !isRepeatingTask(t));
+        const occurrences = [];
+        for (const originDate of getAllDateKeys()) {
+            const dayList = getStoredTasksForDate(originDate);
+            for (const task of dayList) {
+                if (!isRepeatingTask(task)) continue;
+                if (matchesRepeatRule(task, originDate, dateKey)) {
+                    occurrences.push({
+                        ...task,
+                        done: Boolean(task.completedDates && task.completedDates[dateKey]),
+                        _originDate: originDate,
+                        _isRepeatOccurrence: true
+                    });
+                }
+            }
+        }
+        return [...stored, ...occurrences];
+    }
+
+    function findTaskSource(taskId, dateKey) {
+        const localList = getStoredTasksForDate(dateKey);
+        const localIdx = localList.findIndex((t) => t.id === taskId);
+        if (localIdx !== -1) {
+            return { list: localList, idx: localIdx, task: localList[localIdx], originDate: dateKey };
+        }
+        for (const originDate of getAllDateKeys()) {
+            const list = getStoredTasksForDate(originDate);
+            const idx = list.findIndex((t) => t.id === taskId && isRepeatingTask(t));
+            if (idx !== -1) {
+                return { list, idx, task: list[idx], originDate };
+            }
+        }
+        return null;
     }
 
     function setTasksForDate(dateKey, tasksArray) {
@@ -50,6 +124,12 @@ export function createTasksModule(ctx) {
 
         const fromDate = payload.fromDate && payload.fromDate >= todayKey ? payload.fromDate : dateKey;
         const toDate = payload.toDate && payload.toDate >= fromDate ? payload.toDate : fromDate;
+        const repeat = payload.repeat && typeof payload.repeat === "object" && payload.repeat.type
+            ? {
+                type: payload.repeat.type,
+                days: Array.isArray(payload.repeat.days) ? [...payload.repeat.days] : []
+            }
+            : { type: "none", days: [] };
 
         const task = {
             ...payload,
@@ -59,16 +139,18 @@ export function createTasksModule(ctx) {
             focused: Boolean(payload.focused),
             priority: payload.priority || "medium",
             time: payload.time || "",
+            repeat,
+            completedDates: payload.completedDates && typeof payload.completedDates === "object" ? { ...payload.completedDates } : {},
             fromDate,
-            toDate,
-            rangeGroupId: payload.rangeGroupId || "",
+            toDate: repeat.type !== "none" ? fromDate : toDate,
+            rangeGroupId: repeat.type !== "none" ? "" : (payload.rangeGroupId || ""),
             notes: (payload.notes || "").trim(),
             subtasks: Array.isArray(payload.subtasks) ? payload.subtasks : [],
             planId: payload.planId || "",
             stepId: payload.stepId || ""
         };
 
-        const existing = [...getTasksForDate(dateKey), task];
+        const existing = [...getStoredTasksForDate(dateKey), task];
         setTasksForDate(dateKey, existing);
         ctx.scheduleSave();
         return task;
@@ -78,6 +160,17 @@ export function createTasksModule(ctx) {
         const todayKey = getTodayKey();
         const safeFrom = fromDateKey && fromDateKey >= todayKey ? fromDateKey : todayKey;
         const safeTo = toDateKey && toDateKey >= safeFrom ? toDateKey : safeFrom;
+
+        if (payload.repeat && payload.repeat.type && payload.repeat.type !== "none") {
+            const single = createTask(safeFrom, {
+                ...payload,
+                fromDate: safeFrom,
+                toDate: safeFrom,
+                rangeGroupId: ""
+            });
+            return single ? [{ task: single, date: safeFrom }] : [];
+        }
+
         const dateKeys = enumerateDateRange(safeFrom, safeTo);
         const rangeGroupId = dateKeys.length > 1
             ? (payload.rangeGroupId || `rg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
@@ -108,16 +201,16 @@ export function createTasksModule(ctx) {
     function rolloverUnfinishedPastTasks(todayKey) {
         const allKeys = getAllDateKeys();
         const movedEntries = [];
-        const todayList = [...getTasksForDate(todayKey)];
+        const todayList = [...getStoredTasksForDate(todayKey)];
 
         for (const key of allKeys) {
             if (key >= todayKey) continue;
-            const tasks = getTasksForDate(key);
-            const unfinished = tasks.filter((t) => !t.done);
+            const tasks = getStoredTasksForDate(key);
+            const unfinished = tasks.filter((t) => !t.done && !isRepeatingTask(t));
             if (unfinished.length === 0) continue;
 
-            const completedOnly = tasks.filter((t) => t.done);
-            setTasksForDate(key, completedOnly);
+            const remaining = tasks.filter((t) => t.done || isRepeatingTask(t));
+            setTasksForDate(key, remaining);
 
             for (const task of unfinished) {
                 movedEntries.push({ task, fromDate: key });
@@ -181,6 +274,13 @@ export function createTasksModule(ctx) {
         dom.composerToDate.value = defaultDate;
         dom.composerPriority.value = "medium";
         if (dom.composerTime) dom.composerTime.value = "";
+        if (dom.composerRepeat) dom.composerRepeat.value = "none";
+        if (dom.composerRepeatDays) {
+            dom.composerRepeatDays.hidden = true;
+            for (const cb of dom.composerRepeatDays.querySelectorAll("input")) {
+                cb.checked = false;
+            }
+        }
         dom.composerNotes.value = "";
         dom.composerNotes.hidden = true;
         dom.toggleNotesBtn.textContent = "+ Note";
@@ -216,6 +316,9 @@ export function createTasksModule(ctx) {
         }
         if (parsed.time) {
             chips.push(`Time: ${formatTime(parsed.time)}`);
+        }
+        if (parsed.repeat && parsed.repeat.type !== "none") {
+            chips.push(`Repeat: ${formatRepeatLabel(parsed.repeat)}`);
         }
         if (parsed.priority) {
             chips.push(`Priority: ${parsed.priority[0].toUpperCase() + parsed.priority.slice(1)}`);
@@ -358,11 +461,27 @@ export function createTasksModule(ctx) {
                     <option value="high"${task.priority === "high" ? " selected" : ""}>High</option>
                   </select>
                   <input class="field-pill time-pill-input" name="time" type="time" value="${escapeHtml(task.time || "")}" aria-label="Optional time">
+                  <select class="field-pill" name="repeatType" aria-label="Repeat">
+                    <option value="none"${!task.repeat || task.repeat.type === "none" ? " selected" : ""}>No repeat</option>
+                    <option value="daily"${task.repeat && task.repeat.type === "daily" ? " selected" : ""}>Daily</option>
+                    <option value="weekdays"${task.repeat && task.repeat.type === "weekdays" ? " selected" : ""}>Weekdays</option>
+                    <option value="weekly"${task.repeat && task.repeat.type === "weekly" ? " selected" : ""}>Weekly</option>
+                    <option value="monthly"${task.repeat && task.repeat.type === "monthly" ? " selected" : ""}>Monthly</option>
+                    <option value="custom"${task.repeat && task.repeat.type === "custom" ? " selected" : ""}>Custom days</option>
+                  </select>
                 </div>
                 <div class="composer-actions">
                   <button class="btn-ghost" type="button" data-action="cancel-edit">Cancel</button>
                   <button class="btn-solid-sm" type="submit">Save</button>
                 </div>
+              </div>
+              <div class="repeat-days-group edit-repeat-days"${task.repeat && task.repeat.type === "custom" ? "" : " hidden"}>
+                ${SHORT_DAY_NAMES.map((lbl, idx) => `
+                  <label class="repeat-day-chip">
+                    <input type="checkbox" name="repeatDays" value="${idx}"${task.repeat && Array.isArray(task.repeat.days) && task.repeat.days.includes(idx) ? " checked" : ""}>
+                    <span>${lbl[0]}</span>
+                  </label>
+                `).join("")}
               </div>
             </form>
           `;
@@ -378,6 +497,12 @@ export function createTasksModule(ctx) {
         if (task.time) {
             badges.push(
                 `<span class="meta-badge meta-badge-time" title="Scheduled time">${escapeHtml(formatTime(task.time))}</span>`
+            );
+        }
+        const repeatLabel = formatRepeatLabel(task.repeat);
+        if (repeatLabel) {
+            badges.push(
+                `<span class="meta-badge meta-badge-repeat" title="Repeating task">&#8635; ${escapeHtml(repeatLabel)}</span>`
             );
         }
         if (task.fromDate && task.toDate && task.fromDate !== task.toDate) {
@@ -538,16 +663,24 @@ export function createTasksModule(ctx) {
 
         if (isSearching) {
             const matchingAll = [];
+            const seenRepeatIds = new Set();
             for (const dateKey of getAllDateKeys()) {
-                const list = getTasksForDate(dateKey);
+                const list = getStoredTasksForDate(dateKey);
                 for (const task of list) {
+                    if (isRepeatingTask(task)) {
+                        if (seenRepeatIds.has(task.id)) continue;
+                        seenRepeatIds.add(task.id);
+                    }
                     const titleMatch = task.title.toLowerCase().includes(query);
                     const notesMatch = task.notes && task.notes.toLowerCase().includes(query);
                     const subMatch =
                         Array.isArray(task.subtasks) &&
                         task.subtasks.some((st) => st.title.toLowerCase().includes(query));
                     if (titleMatch || notesMatch || subMatch) {
-                        matchingAll.push({ task, dateKey });
+                        const displayTask = isRepeatingTask(task)
+                            ? { ...task, done: Boolean(task.completedDates && task.completedDates[state.selectedDate]) }
+                            : task;
+                        matchingAll.push({ task: displayTask, dateKey: isRepeatingTask(task) ? (task.fromDate || dateKey) : dateKey });
                     }
                 }
             }
@@ -633,6 +766,14 @@ export function createTasksModule(ctx) {
 
         dom.composerTitle.addEventListener("input", updateQuickParsePreview);
 
+        if (dom.composerRepeat) {
+            dom.composerRepeat.addEventListener("change", () => {
+                if (dom.composerRepeatDays) {
+                    dom.composerRepeatDays.hidden = dom.composerRepeat.value !== "custom";
+                }
+            });
+        }
+
         dom.composerFromDate.addEventListener("change", () => {
             const todayKey = getTodayKey();
             let fromVal = dom.composerFromDate.value || todayKey;
@@ -683,17 +824,35 @@ export function createTasksModule(ctx) {
             const finalTime = parsed.time || (dom.composerTime ? dom.composerTime.value : "");
             const notes = dom.composerNotes.value.trim();
 
+            let finalRepeat = parsed.repeat;
+            if (!finalRepeat && dom.composerRepeat && dom.composerRepeat.value !== "none") {
+                const repeatType = dom.composerRepeat.value;
+                const customDays = repeatType === "custom" && dom.composerRepeatDays
+                    ? [...dom.composerRepeatDays.querySelectorAll("input:checked")].map((cb) => Number(cb.value))
+                    : [];
+                if (repeatType === "custom" && customDays.length === 0) {
+                    ctx.showToast("Select at least one day for custom repeat.");
+                    return;
+                }
+                finalRepeat = { type: repeatType, days: customDays };
+            }
+
             const createdEntries = createTaskRange(targetFrom, targetTo, {
                 title: parsed.title,
                 priority: finalPriority,
                 time: finalTime,
+                repeat: finalRepeat || { type: "none", days: [] },
                 notes
             });
 
             closeComposer();
 
-            for (const entry of createdEntries) {
-                ctx.updateCalendarDayIndicator(entry.date);
+            if (finalRepeat && finalRepeat.type !== "none") {
+                ctx.renderCalendar();
+            } else {
+                for (const entry of createdEntries) {
+                    ctx.updateCalendarDayIndicator(entry.date);
+                }
             }
 
             if (targetFrom !== state.selectedDate) {
@@ -727,18 +886,28 @@ export function createTasksModule(ctx) {
                 return;
             }
 
-            const list = getTasksForDate(dateKey);
-            const idx = list.findIndex((t) => t.id === taskId);
-            if (idx === -1) return;
+            const loc = findTaskSource(taskId, dateKey);
+            if (!loc) return;
+            const { list, idx, task: sourceTask, originDate } = loc;
 
             if (action === "toggle") {
-                const task = list[idx];
-                task.done = !task.done;
+                let nextDone;
+                if (isRepeatingTask(sourceTask)) {
+                    if (!sourceTask.completedDates || typeof sourceTask.completedDates !== "object") {
+                        sourceTask.completedDates = {};
+                    }
+                    nextDone = !sourceTask.completedDates[dateKey];
+                    if (nextDone) sourceTask.completedDates[dateKey] = true;
+                    else delete sourceTask.completedDates[dateKey];
+                } else {
+                    sourceTask.done = !sourceTask.done;
+                    nextDone = sourceTask.done;
+                }
                 ctx.scheduleSave();
 
                 if (state.filter === "all") {
-                    li.classList.toggle("is-done", task.done);
-                    actionBtn.setAttribute("aria-label", task.done ? "Mark as incomplete" : "Mark as complete");
+                    li.classList.toggle("is-done", nextDone);
+                    actionBtn.setAttribute("aria-label", nextDone ? "Mark as incomplete" : "Mark as complete");
                     updateHeaderAndProgress();
                 } else {
                     renderTaskList();
@@ -749,15 +918,15 @@ export function createTasksModule(ctx) {
             }
 
             if (action === "toggle-focus") {
-                const task = list[idx];
-                if (!task.focused) {
-                    const currentFocusedCount = list.filter((t) => t.focused).length;
+                if (!sourceTask.focused) {
+                    const dayTasks = getTasksForDate(dateKey);
+                    const currentFocusedCount = dayTasks.filter((t) => t.focused).length;
                     if (currentFocusedCount >= 3) {
                         ctx.showToast("Top 3 Focus is full — unpin one task first.");
                         return;
                     }
                 }
-                task.focused = !task.focused;
+                sourceTask.focused = !sourceTask.focused;
                 ctx.scheduleSave();
                 renderTaskList();
                 return;
@@ -776,10 +945,9 @@ export function createTasksModule(ctx) {
             }
 
             if (action === "toggle-subtask") {
-                const task = list[idx];
                 const subRow = actionBtn.closest(".subtask-row");
-                if (!subRow || !Array.isArray(task.subtasks)) return;
-                const sub = task.subtasks.find((s) => s.id === subRow.dataset.subtaskId);
+                if (!subRow || !Array.isArray(sourceTask.subtasks)) return;
+                const sub = sourceTask.subtasks.find((s) => s.id === subRow.dataset.subtaskId);
                 if (!sub) return;
                 sub.done = !sub.done;
                 ctx.scheduleSave();
@@ -788,10 +956,9 @@ export function createTasksModule(ctx) {
             }
 
             if (action === "delete-subtask") {
-                const task = list[idx];
                 const subRow = actionBtn.closest(".subtask-row");
-                if (!subRow || !Array.isArray(task.subtasks)) return;
-                task.subtasks = task.subtasks.filter((s) => s.id !== subRow.dataset.subtaskId);
+                if (!subRow || !Array.isArray(sourceTask.subtasks)) return;
+                sourceTask.subtasks = sourceTask.subtasks.filter((s) => s.id !== subRow.dataset.subtaskId);
                 ctx.scheduleSave();
                 renderTaskList();
                 return;
@@ -817,21 +984,34 @@ export function createTasksModule(ctx) {
             }
 
             if (action === "delete") {
+                const wasRepeating = isRepeatingTask(sourceTask);
                 const [removed] = list.splice(idx, 1);
-                setTasksForDate(dateKey, list);
+                setTasksForDate(originDate, list);
                 ctx.scheduleSave();
                 renderTaskList();
-                ctx.updateCalendarDayIndicator(dateKey);
+                if (wasRepeating) ctx.renderCalendar();
+                else ctx.updateCalendarDayIndicator(originDate);
 
                 ctx.showToast(`Deleted "${removed.title}"`, () => {
-                    const current = [...getTasksForDate(dateKey)];
+                    const current = [...getStoredTasksForDate(originDate)];
                     current.splice(Math.min(idx, current.length), 0, removed);
-                    setTasksForDate(dateKey, current);
+                    setTasksForDate(originDate, current);
                     ctx.scheduleSave();
                     renderTaskList();
-                    ctx.updateCalendarDayIndicator(dateKey);
+                    if (wasRepeating) ctx.renderCalendar();
+                    else ctx.updateCalendarDayIndicator(originDate);
                     ctx.dismissToast();
                 });
+            }
+        });
+
+        dom.taskList.addEventListener("change", (e) => {
+            const sel = e.target.closest('select[name="repeatType"]');
+            if (!sel) return;
+            const form = sel.closest(".task-edit-form");
+            const daysWrap = form ? form.querySelector(".edit-repeat-days") : null;
+            if (daysWrap) {
+                daysWrap.hidden = sel.value !== "custom";
             }
         });
 
@@ -845,9 +1025,9 @@ export function createTasksModule(ctx) {
             if (!title) return;
             const taskId = input.dataset.taskId;
             const dateKey = input.dataset.date;
-            const list = getTasksForDate(dateKey);
-            const task = list.find((t) => t.id === taskId);
-            if (!task) return;
+            const loc = findTaskSource(taskId, dateKey);
+            if (!loc) return;
+            const task = loc.task;
 
             if (!Array.isArray(task.subtasks)) task.subtasks = [];
             task.subtasks.push({
@@ -884,20 +1064,29 @@ export function createTasksModule(ctx) {
                 return;
             }
 
+            const loc = findTaskSource(taskId, oldDate);
+            if (!loc) return;
+
+            const { list: oldList, idx, task: originalTask, originDate } = loc;
             const newPriority = form.elements.priority.value;
             const newTime = form.elements.time ? form.elements.time.value : (originalTask.time || "");
             const newNotes = form.elements.notes.value.trim();
 
-            const oldList = getTasksForDate(oldDate);
-            const idx = oldList.findIndex((t) => t.id === taskId);
-            if (idx === -1) return;
+            const repeatType = form.elements.repeatType ? form.elements.repeatType.value : "none";
+            const customDays = repeatType === "custom"
+                ? [...form.querySelectorAll('input[name="repeatDays"]:checked')].map((cb) => Number(cb.value))
+                : [];
+            if (repeatType === "custom" && customDays.length === 0) {
+                ctx.showToast("Select at least one day for custom repeat.");
+                return;
+            }
+            const nextRepeat = { type: repeatType, days: customDays };
 
-            const originalTask = oldList[idx];
-            const affectedDates = new Set([oldDate]);
+            const affectedDates = new Set([originDate]);
 
             if (originalTask.rangeGroupId) {
                 for (const dKey of getAllDateKeys()) {
-                    const dayTasks = getTasksForDate(dKey);
+                    const dayTasks = getStoredTasksForDate(dKey);
                     const filtered = dayTasks.filter((t) => t.rangeGroupId !== originalTask.rangeGroupId);
                     if (filtered.length !== dayTasks.length) {
                         setTasksForDate(dKey, filtered);
@@ -906,7 +1095,29 @@ export function createTasksModule(ctx) {
                 }
             } else {
                 oldList.splice(idx, 1);
-                setTasksForDate(oldDate, oldList);
+                setTasksForDate(originDate, oldList);
+            }
+
+            if (nextRepeat.type !== "none") {
+                const updatedRepeatTask = {
+                    ...originalTask,
+                    title: newTitle,
+                    priority: newPriority,
+                    time: newTime,
+                    repeat: nextRepeat,
+                    completedDates: originalTask.completedDates || {},
+                    fromDate: newFrom,
+                    toDate: newFrom,
+                    rangeGroupId: "",
+                    notes: newNotes
+                };
+                setTasksForDate(newFrom, [...getStoredTasksForDate(newFrom), updatedRepeatTask]);
+                state.editingTaskId = null;
+                state.editingTaskDate = null;
+                ctx.scheduleSave();
+                renderTaskList();
+                ctx.renderCalendar();
+                return;
             }
 
             const desiredDates = enumerateDateRange(newFrom, newTo);
@@ -918,16 +1129,17 @@ export function createTasksModule(ctx) {
                 affectedDates.add(dKey);
                 const taskForDay = {
                     ...originalTask,
-                    id: dKey === oldDate ? originalTask.id : `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                    id: dKey === originDate ? originalTask.id : `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                     title: newTitle,
                     priority: newPriority,
                     time: newTime,
+                    repeat: { type: "none", days: [] },
                     fromDate: newFrom,
                     toDate: newTo,
                     rangeGroupId: nextGroupId,
                     notes: newNotes
                 };
-                setTasksForDate(dKey, [...getTasksForDate(dKey), taskForDay]);
+                setTasksForDate(dKey, [...getStoredTasksForDate(dKey), taskForDay]);
             }
 
             state.editingTaskId = null;
@@ -978,7 +1190,7 @@ export function createTasksModule(ctx) {
                 return;
             }
 
-            const list = [...getTasksForDate(state.selectedDate)];
+            const list = [...getStoredTasksForDate(state.selectedDate)];
             const fromIdx = list.findIndex((t) => t.id === draggedId);
             const toIdx = list.findIndex((t) => t.id === targetLi.dataset.id);
             if (fromIdx === -1 || toIdx === -1) return;
@@ -1003,13 +1215,13 @@ export function createTasksModule(ctx) {
             const todayKey = getTodayKey();
             if (sourceDate >= todayKey) return;
 
-            const sourceList = getTasksForDate(sourceDate);
-            const unfinished = sourceList.filter((t) => !t.done);
+            const sourceList = getStoredTasksForDate(sourceDate);
+            const unfinished = sourceList.filter((t) => !t.done && !isRepeatingTask(t));
             if (unfinished.length === 0) return;
 
-            const remaining = sourceList.filter((t) => t.done);
+            const remaining = sourceList.filter((t) => t.done || isRepeatingTask(t));
             setTasksForDate(sourceDate, remaining);
-            setTasksForDate(todayKey, [...getTasksForDate(todayKey), ...unfinished]);
+            setTasksForDate(todayKey, [...getStoredTasksForDate(todayKey), ...unfinished]);
 
             ctx.scheduleSave();
             ctx.updateCalendarDayIndicator(sourceDate);

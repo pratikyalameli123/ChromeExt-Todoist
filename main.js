@@ -81,6 +81,8 @@ const dom = {
     composerToDate: document.getElementById("composer-to-date"),
     composerPriority: document.getElementById("composer-priority"),
     composerTime: document.getElementById("composer-time"),
+    composerRepeat: document.getElementById("composer-repeat"),
+    composerRepeatDays: document.getElementById("composer-repeat-days"),
     toggleNotesBtn: document.getElementById("toggle-notes-btn"),
     cancelComposerBtn: document.getElementById("cancel-composer-btn"),
 
@@ -115,7 +117,8 @@ const ctx = {
     setTasksForDate: (...args) => tasksMod.setTasksForDate(...args),
     createTask: (...args) => tasksMod.createTask(...args),
     calculateCompletionStreak: (...args) => tasksMod.calculateCompletionStreak(...args),
-    updateCalendarDayIndicator: (...args) => calendarMod.updateCalendarDayIndicator(...args)
+    updateCalendarDayIndicator: (...args) => calendarMod.updateCalendarDayIndicator(...args),
+    renderCalendar: (...args) => calendarMod.renderCalendar(...args)
 };
 
 const tasksMod = createTasksModule(ctx);
