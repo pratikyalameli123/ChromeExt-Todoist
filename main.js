@@ -107,6 +107,9 @@ const dom = {
     calGrid: document.getElementById("cal-grid"),
     calStreakPill: document.getElementById("cal-streak-pill"),
     calMonthSummary: document.getElementById("cal-month-summary"),
+    statWeekDone: document.getElementById("stat-week-done"),
+    statWeekRate: document.getElementById("stat-week-rate"),
+    statBestStreak: document.getElementById("stat-best-streak"),
 
     toast: document.getElementById("toast"),
     toastMessage: document.getElementById("toast-message"),
@@ -128,6 +131,7 @@ const ctx = {
     setTasksForDate: (...args) => tasksMod.setTasksForDate(...args),
     createTask: (...args) => tasksMod.createTask(...args),
     calculateCompletionStreak: (...args) => tasksMod.calculateCompletionStreak(...args),
+    calculateBestStreak: (...args) => tasksMod.calculateBestStreak(...args),
     updateCalendarDayIndicator: (...args) => calendarMod.updateCalendarDayIndicator(...args),
     renderCalendar: (...args) => calendarMod.renderCalendar(...args)
 };

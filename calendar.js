@@ -44,6 +44,26 @@ export function createCalendarModule(ctx) {
         return { count: tasks.length, hasOverdue, allDone };
     }
 
+    function updateStatsCard() {
+        if (!dom.statWeekDone || !dom.statWeekRate || !dom.statBestStreak) return;
+        const todayKey = getTodayKey();
+        const weekKeys = getWeekDates(todayKey);
+        let weekTotal = 0;
+        let weekDone = 0;
+        for (const dKey of weekKeys) {
+            const list = ctx.getTasksForDate(dKey);
+            weekTotal += list.length;
+            for (const t of list) {
+                if (t.done) weekDone++;
+            }
+        }
+        const rate = weekTotal > 0 ? Math.round((weekDone / weekTotal) * 100) : 0;
+        const best = ctx.calculateBestStreak();
+        dom.statWeekDone.textContent = String(weekDone);
+        dom.statWeekRate.textContent = `${rate}%`;
+        dom.statBestStreak.textContent = `${best}d`;
+    }
+
     function updateCalendarMonthSummary() {
         let openTasks = 0;
         let doneTasks = 0;
@@ -75,6 +95,7 @@ export function createCalendarModule(ctx) {
         } else {
             dom.calStreakPill.hidden = true;
         }
+        updateStatsCard();
     }
 
     function updateCalendarDayIndicator(dateKey) {

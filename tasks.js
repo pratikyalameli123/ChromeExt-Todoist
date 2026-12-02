@@ -278,6 +278,24 @@ export function createTasksModule(ctx) {
         return streak;
     }
 
+    function calculateBestStreak() {
+        const todayKey = getTodayKey();
+        let best = 0;
+        let run = 0;
+        let cursor = addDays(todayKey, -365);
+        for (let i = 0; i <= 365; i++) {
+            const dayTasks = getTasksForDate(cursor);
+            if (dayTasks.length > 0 && dayTasks.every((t) => t.done)) {
+                run += 1;
+                if (run > best) best = run;
+            } else {
+                run = 0;
+            }
+            cursor = addDays(cursor, 1);
+        }
+        return best;
+    }
+
     /* -------------------- Composer (Quick-Add) -------------------- */
 
     function openComposer() {
@@ -1514,6 +1532,7 @@ export function createTasksModule(ctx) {
         createTaskRange,
         rolloverUnfinishedPastTasks,
         calculateCompletionStreak,
+        calculateBestStreak,
         openComposer,
         closeComposer,
         updateHeaderAndProgress,
