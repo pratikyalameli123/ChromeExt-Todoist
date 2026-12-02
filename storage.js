@@ -5,7 +5,7 @@
    Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], settings: {} }
    ========================================================================== */
 
-const CURRENT_VERSION = 7;
+const CURRENT_VERSION = 8;
 const STORAGE_KEY = "minimalist_todo_data_v2";
 const LEGACY_STORAGE_KEY = "minimalist_todo_data_v1";
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -13,6 +13,7 @@ const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const VALID_PRIORITIES = new Set(["low", "medium", "high"]);
 const VALID_REPEAT_TYPES = new Set(["none", "daily", "weekly", "monthly", "weekdays", "custom"]);
 const VALID_ACCENTS = new Set(["blue", "emerald", "violet", "amber", "rose", "slate"]);
+const VALID_SORT_MODES = new Set(["manual", "priority", "time", "title"]);
 
 let memoryData = createEmptyDataset();
 let lastSerialized = "";
@@ -92,6 +93,7 @@ function sanitizeSettings(raw) {
         weekStart: s.weekStart === 1 ? 1 : 0,
         clock24h: Boolean(s.clock24h),
         defaultPriority: VALID_PRIORITIES.has(s.defaultPriority) ? s.defaultPriority : "medium",
+        sortBy: VALID_SORT_MODES.has(s.sortBy) ? s.sortBy : "time",
         pomoWorkMinutes: Number.isFinite(work) && work >= 1 && work <= 120 ? Math.floor(work) : 25,
         pomoBreakMinutes: Number.isFinite(brk) && brk >= 1 && brk <= 60 ? Math.floor(brk) : 5,
         quickLinks: sanitizeQuickLinks(s.quickLinks)

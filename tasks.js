@@ -76,6 +76,32 @@ export function parseTagInput(raw) {
     return tags;
 }
 
+const PRIO_RANK = { high: 0, medium: 1, low: 2 };
+
+export function sortTasks(tasksArray, sortBy = "time") {
+    if (sortBy === "manual") return [...tasksArray];
+    return tasksArray
+        .map((task, idx) => ({ task, idx }))
+        .sort((a, b) => {
+            if (sortBy === "priority") {
+                const pa = PRIO_RANK[a.task.priority] ?? 1;
+                const pb = PRIO_RANK[b.task.priority] ?? 1;
+                return (pa - pb) || (a.idx - b.idx);
+            }
+            if (sortBy === "title") {
+                return a.task.title.localeCompare(b.task.title) || (a.idx - b.idx);
+            }
+            // Default: "time"
+            const ta = a.task.time || "";
+            const tb = b.task.time || "";
+            if (ta && tb) return ta.localeCompare(tb) || (a.idx - b.idx);
+            if (ta) return -1;
+            if (tb) return 1;
+            return a.idx - b.idx;
+        })
+        .map((entry) => entry.task);
+}
+
 export function createTasksModule(ctx) {
     const { state, dom } = ctx;
 
@@ -826,23 +852,10 @@ export function createTasksModule(ctx) {
         dom.countCompleted.textContent = String(completed);
     }
 
-    function sortByTimeStable(tasksArray) {
-        return tasksArray
-            .map((task, idx) => ({ task, idx }))
-            .sort((a, b) => {
-                const ta = a.task.time || "";
-                const tb = b.task.time || "";
-                if (ta && tb) return ta.localeCompare(tb) || (a.idx - b.idx);
-                if (ta) return -1;
-                if (tb) return 1;
-                return a.idx - b.idx;
-            })
-            .map((entry) => entry.task);
-    }
-
     function renderTaskList() {
         updateHeaderAndProgress();
         renderTagFilterBar();
+        const sortBy = (state.data.settings && state.data.settings.sortBy) || "time";
         const query = state.searchQuery.trim().toLowerCase();
         const isSearching = query.length > 0;
         const frag = document.createDocumentFragment();
@@ -886,8 +899,8 @@ export function createTasksModule(ctx) {
             const list = getTasksForDate(state.selectedDate);
             updateFilterCounts(list);
             const visibleTasks = list.filter(matchesCurrentFilter);
-            const pinnedTasks = sortByTimeStable(visibleTasks.filter((t) => t.focused));
-            const regularTasks = sortByTimeStable(visibleTasks.filter((t) => !t.focused));
+            const pinnedTasks = sortTasks(visibleTasks.filter((t) => t.focused), sortBy);
+            const regularTasks = sortTasks(visibleTasks.filter((t) => !t.focused), sortBy);
 
             if (pinnedTasks.length > 0) {
                 const totalPinnedOnDay = list.filter((t) => t.focused).length;
@@ -943,6 +956,15 @@ export function createTasksModule(ctx) {
                 if (!pill) return;
                 const tag = pill.dataset.tag || "";
                 state.activeTag = state.activeTag === tag ? "" : tag;
+                renderTaskList();
+            });
+        }
+
+        if (dom.taskSortSelect) {
+            dom.taskSortSelect.addEventListener("change", () => {
+                if (!state.data.settings) state.data.settings = {};
+                state.data.settings.sortBy = dom.taskSortSelect.value;
+                ctx.scheduleSave();
                 renderTaskList();
             });
         }

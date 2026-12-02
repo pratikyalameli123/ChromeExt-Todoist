@@ -5,6 +5,7 @@ All notable changes to this project are documented in this file.
 ## Unreleased
 
 ### Added
+- **Task Sort Options (v8)**: Added a sort selector (`Time`, `Manual`, `Priority`, `Title`) persisted in `settings.sortBy` (`storage.js` v8 migration).
 - **Drag Task to Calendar Date**: Drag any task onto a Today/future calendar day cell to move it to that date with Undo support.
 - **Task Duplication & Copy to Date**: Added one-click task duplication and a "Copy to date" modal on task rows.
 - **Quick Links Row (v7)**: Added an editable favorite sites bar below the header with safe URL validation (`storage.js` v7 migration).

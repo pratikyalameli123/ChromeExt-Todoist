@@ -89,6 +89,7 @@ const dom = {
     countAll: document.getElementById("count-all"),
     countActive: document.getElementById("count-active"),
     countCompleted: document.getElementById("count-completed"),
+    taskSortSelect: document.getElementById("task-sort-select"),
     clearCompletedBtn: document.getElementById("clear-completed-btn"),
     openComposerBtn: document.getElementById("open-composer-btn"),
 
@@ -764,6 +765,7 @@ function applySettings() {
     if (dom.settingDefaultPriority) dom.settingDefaultPriority.value = s.defaultPriority || "medium";
     if (dom.settingPomoWork) dom.settingPomoWork.value = String(s.pomoWorkMinutes || 25);
     if (dom.settingPomoBreak) dom.settingPomoBreak.value = String(s.pomoBreakMinutes || 5);
+    if (dom.taskSortSelect) dom.taskSortSelect.value = s.sortBy || "time";
     renderQuickLinks();
 }
 

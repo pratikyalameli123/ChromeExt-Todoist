@@ -2154,8 +2154,14 @@ textarea:focus-visible {
 
 .toolbar-actions {
     display: inline-flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 8px;
+}
+
+.sort-select {
+    height: 30px;
+    font-size: 0.78rem;
 }
 
 .btn-clear-completed {
