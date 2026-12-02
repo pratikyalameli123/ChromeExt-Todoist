@@ -73,6 +73,7 @@ const dom = {
     countAll: document.getElementById("count-all"),
     countActive: document.getElementById("count-active"),
     countCompleted: document.getElementById("count-completed"),
+    clearCompletedBtn: document.getElementById("clear-completed-btn"),
     openComposerBtn: document.getElementById("open-composer-btn"),
 
     composerForm: document.getElementById("composer-form"),

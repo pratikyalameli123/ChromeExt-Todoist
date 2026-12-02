@@ -378,6 +378,7 @@ export function createTasksModule(ctx) {
             dom.selectedDateHeading.textContent = `Results for "${state.searchQuery.trim()}"`;
             dom.moveUnfinishedBtn.hidden = true;
             dom.progressSection.hidden = true;
+            if (dom.clearCompletedBtn) dom.clearCompletedBtn.hidden = true;
             return;
         }
 
@@ -416,6 +417,11 @@ export function createTasksModule(ctx) {
             dom.moveUnfinishedLabel.textContent = `Move ${unfinishedCount} unfinished to Today`;
         } else {
             dom.moveUnfinishedBtn.hidden = true;
+        }
+
+        if (dom.clearCompletedBtn) {
+            const hasClearable = getStoredTasksForDate(state.selectedDate).some((t) => !isRepeatingTask(t) && t.done);
+            dom.clearCompletedBtn.hidden = !hasClearable;
         }
     }
 
@@ -845,6 +851,29 @@ export function createTasksModule(ctx) {
                 const tag = pill.dataset.tag || "";
                 state.activeTag = state.activeTag === tag ? "" : tag;
                 renderTaskList();
+            });
+        }
+
+        if (dom.clearCompletedBtn) {
+            dom.clearCompletedBtn.addEventListener("click", () => {
+                const dateKey = state.selectedDate;
+                const previousList = [...getStoredTasksForDate(dateKey)];
+                const cleared = previousList.filter((t) => !isRepeatingTask(t) && t.done);
+                if (cleared.length === 0) return;
+
+                const remaining = previousList.filter((t) => isRepeatingTask(t) || !t.done);
+                setTasksForDate(dateKey, remaining);
+                ctx.scheduleSave();
+                renderTaskList();
+                ctx.updateCalendarDayIndicator(dateKey);
+
+                ctx.showToast(`Cleared ${cleared.length} completed task${cleared.length === 1 ? "" : "s"}.`, () => {
+                    setTasksForDate(dateKey, previousList);
+                    ctx.scheduleSave();
+                    renderTaskList();
+                    ctx.updateCalendarDayIndicator(dateKey);
+                    ctx.dismissToast();
+                });
             });
         }
 
