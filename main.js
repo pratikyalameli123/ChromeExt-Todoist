@@ -580,8 +580,23 @@ function togglePomodoroPause() {
 
 /* -------------------- View & Date Navigation -------------------- */
 
+function triggerViewEnterAnimation(el) {
+    if (!el) return;
+    if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return;
+    }
+    el.classList.remove("is-view-entering");
+    void el.offsetWidth;
+    el.classList.add("is-view-entering");
+    el.addEventListener("animationend", () => {
+        el.classList.remove("is-view-entering");
+    }, { once: true });
+}
+
 function switchView(viewName) {
-    state.activeView = viewName === "planner" ? "planner" : "tasks";
+    const nextView = viewName === "planner" ? "planner" : "tasks";
+    const changed = state.activeView !== nextView;
+    state.activeView = nextView;
     const isPlanner = state.activeView === "planner";
 
     dom.tasksView.hidden = isPlanner;
@@ -597,9 +612,11 @@ function switchView(viewName) {
 
     if (isPlanner) {
         plannerMod.renderPlanner();
+        if (changed) triggerViewEnterAnimation(dom.plannerView);
     } else {
         calendarMod.renderCalendar();
         tasksMod.renderTaskList();
+        if (changed) triggerViewEnterAnimation(dom.tasksView);
     }
 }
 

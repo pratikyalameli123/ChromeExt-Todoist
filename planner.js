@@ -19,6 +19,7 @@ export function createPlannerModule(ctx) {
     let pendingImportResult = null;
     let lastFocusedBeforeImport = null;
     let importCloseTimer = null;
+    let lastAnimatedPlanId = null;
 
     function prefersReducedMotion() {
         return typeof window !== "undefined"
@@ -382,6 +383,8 @@ export function createPlannerModule(ctx) {
         }
 
         const activePlan = getActivePlan();
+        const planChanged = activePlan && activePlan.id !== lastAnimatedPlanId;
+        lastAnimatedPlanId = activePlan ? activePlan.id : null;
 
         const listFrag = document.createDocumentFragment();
         for (const plan of state.plans) {
@@ -551,6 +554,15 @@ export function createPlannerModule(ctx) {
             </div>
           </div>
         `;
+        if (planChanged && !prefersReducedMotion()) {
+            const editorEl = dom.planEditorContainer.querySelector(".plan-editor");
+            if (editorEl) {
+                editorEl.classList.add("is-plan-entering");
+                editorEl.addEventListener("animationend", () => {
+                    editorEl.classList.remove("is-plan-entering");
+                }, { once: true });
+            }
+        }
     }
 
     function clearImportError() {

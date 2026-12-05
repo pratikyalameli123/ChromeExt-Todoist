@@ -224,22 +224,28 @@ export function createCalendarModule(ctx) {
         if (typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
             return;
         }
-        dom.calGrid.classList.remove("is-slide-prev", "is-slide-next");
+        dom.calGrid.classList.remove("is-slide-prev", "is-slide-next", "is-view-fade");
         void dom.calGrid.offsetWidth;
-        dom.calGrid.classList.add(direction === "prev" ? "is-slide-prev" : "is-slide-next");
+        const cls = direction === "fade"
+            ? "is-view-fade"
+            : (direction === "prev" ? "is-slide-prev" : "is-slide-next");
+        dom.calGrid.classList.add(cls);
     }
 
     function bindCalendarEvents() {
         dom.calGrid.addEventListener("animationend", () => {
-            dom.calGrid.classList.remove("is-slide-prev", "is-slide-next");
+            dom.calGrid.classList.remove("is-slide-prev", "is-slide-next", "is-view-fade");
         });
 
         if (dom.calViewToggle) {
             dom.calViewToggle.addEventListener("click", (e) => {
                 const btn = e.target.closest(".cal-view-btn");
                 if (!btn || !btn.dataset.calView) return;
-                state.calView = btn.dataset.calView === "week" ? "week" : "month";
+                const nextCalView = btn.dataset.calView === "week" ? "week" : "month";
+                const viewChanged = state.calView !== nextCalView;
+                state.calView = nextCalView;
                 renderCalendar();
+                if (viewChanged) triggerGridSlide("fade");
             });
         }
 
@@ -284,6 +290,7 @@ export function createCalendarModule(ctx) {
         dom.calPrevBtn.addEventListener("click", () => {
             if (state.calView === "week") {
                 ctx.selectDate(addDays(state.selectedDate, -7));
+                triggerGridSlide("prev");
                 return;
             }
             state.viewMonth -= 1;
@@ -298,6 +305,7 @@ export function createCalendarModule(ctx) {
         dom.calNextBtn.addEventListener("click", () => {
             if (state.calView === "week") {
                 ctx.selectDate(addDays(state.selectedDate, 7));
+                triggerGridSlide("next");
                 return;
             }
             state.viewMonth += 1;

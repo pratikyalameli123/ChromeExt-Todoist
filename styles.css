@@ -2185,8 +2185,134 @@ textarea:focus-visible {
     .cal-arrow-btn:active:not(:disabled),
     .cal-view-btn:active:not(:disabled),
     .toast-undo-btn:active:not(:disabled),
-    .tag-filter-pill:active:not(:disabled) {
+    .tag-filter-pill:active:not(:disabled),
+    .snooze-option-btn:active:not(:disabled) {
         transform: scale(0.98);
+    }
+
+    /* 8. Unified modal & command palette entrance */
+    @keyframes modalBackdropIn {
+        from {
+            opacity: 0;
+        }
+        to {
+            opacity: 1;
+        }
+    }
+
+    @keyframes modalCardIn {
+        from {
+            opacity: 0;
+            transform: scale(0.97);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    .modal-backdrop:not(#import-plan-modal-backdrop):not([hidden]) {
+        animation: modalBackdropIn var(--ease) both;
+    }
+
+    .modal-backdrop:not(#import-plan-modal-backdrop):not([hidden]) .modal-card,
+    .modal-backdrop:not(#import-plan-modal-backdrop):not([hidden]) .cmd-palette {
+        animation: modalCardIn var(--ease-med) both;
+    }
+
+    /* 9. View tab switching (Tasks <-> Planner) */
+    @keyframes viewFadeSlideIn {
+        from {
+            opacity: 0;
+            transform: translateY(6px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .workspace.is-view-entering,
+    .planner-view.is-view-entering {
+        animation: viewFadeSlideIn var(--ease-med) both;
+    }
+
+    /* 10. Task composer, subtasks drawer, banners & pomodoro reveal */
+    @keyframes surfaceDropIn {
+        from {
+            opacity: 0;
+            transform: translateY(-4px) scale(0.99);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0) scale(1);
+        }
+    }
+
+    .composer-card:not([hidden]),
+    .pomo-bar:not([hidden]),
+    .overdue-banner:not([hidden]),
+    .onboarding-hint:not([hidden]),
+    .search-filters-bar:not([hidden]) {
+        animation: surfaceDropIn var(--ease-med) both;
+    }
+
+    .subtasks-box {
+        animation: surfaceDropIn var(--ease) both;
+    }
+
+    /* 11. Snooze & autocomplete popovers */
+    @keyframes popoverIn {
+        from {
+            opacity: 0;
+            transform: scale(0.96) translateY(-4px);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+    }
+
+    .snooze-popover:not([hidden]) {
+        transform-origin: top right;
+        animation: popoverIn var(--ease) both;
+    }
+
+    .snooze-option-btn {
+        transition: background-color var(--ease), color var(--ease), transform var(--ease);
+    }
+
+    /* 12. Calendar Month/Week view toggle & Planner editor switch */
+    @keyframes softContentIn {
+        from {
+            opacity: 0;
+            transform: translateY(4px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    .cal-grid.is-view-fade {
+        animation: softContentIn var(--ease) both;
+    }
+
+    .plan-editor.is-plan-entering {
+        animation: softContentIn var(--ease-med) both;
+    }
+
+    .plan-card {
+        transition: background-color var(--ease), box-shadow var(--ease), transform var(--ease);
+    }
+
+    .plan-card:active:not(:disabled) {
+        transform: scale(0.99);
+    }
+
+    /* 13. Task row actions & drag handle smooth reveal */
+    .task-item .task-actions {
+        transition: opacity var(--ease);
     }
 }
 
