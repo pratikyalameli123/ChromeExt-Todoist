@@ -3,7 +3,7 @@
    Lightweight PWA Service Worker (Web App Only — Never Registered in Extension)
    ========================================================================== */
 
-const CACHE_NAME = "minimalist-todo-pwa-v3";
+const CACHE_NAME = "minimalist-todo-pwa-v4";
 const STATIC_ASSETS = [
     "./",
     "./index.html",
@@ -23,10 +23,13 @@ const STATIC_ASSETS = [
     "./icons/icon128.png",
     "./icons/icon192.png",
     "./icons/icon512.png",
-    "./fonts/google-sans-400.woff2",
-    "./fonts/google-sans-500.woff2",
-    "./fonts/google-sans-600.woff2",
-    "./fonts/google-sans-700.woff2"
+    "./fonts/plus-jakarta-sans-600.woff2",
+    "./fonts/plus-jakarta-sans-700.woff2",
+    "./fonts/inter-400.woff2",
+    "./fonts/inter-500.woff2",
+    "./fonts/inter-600.woff2",
+    "./fonts/jetbrains-mono-400.woff2",
+    "./fonts/jetbrains-mono-500.woff2"
 ];
 
 self.addEventListener("install", (event) => {
