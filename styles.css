@@ -1985,12 +1985,12 @@ textarea:focus-visible {
     }
 
     .workspace {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 28px;
     }
 
     .planner-view {
-        grid-template-columns: 1fr;
+        grid-template-columns: minmax(0, 1fr);
         gap: 20px;
     }
 
@@ -2078,7 +2078,8 @@ textarea:focus-visible {
 
     .search-kbd-hint,
     .btn-kbd,
-    .cal-shortcuts-hint {
+    .shortcuts-bar,
+    .empty-state-tip {
         display: none;
     }
 
@@ -2186,17 +2187,22 @@ textarea:focus-visible {
         font-size: 0.875rem;
     }
 
+    .cal-footer,
     .cal-legend {
         flex-wrap: wrap;
         gap: 8px;
     }
 
-    .stats-row {
-        gap: 8px;
+    .stats-card {
+        padding: 12px 10px;
     }
 
-    .stat-card {
-        padding: 12px 8px;
+    .stat-cell {
+        padding: 4px;
+    }
+
+    .empty-state {
+        padding: 28px 16px;
     }
 
     .composer-card {
