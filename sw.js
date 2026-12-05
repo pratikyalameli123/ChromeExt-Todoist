@@ -3,11 +3,11 @@
    Lightweight PWA Service Worker (Web App Only — Never Registered in Extension)
    ========================================================================== */
 
-const CACHE_NAME = "minimalist-todo-pwa-v4";
+const CACHE_NAME = "minimalist-todo-pwa-v5";
 const STATIC_ASSETS = [
     "./",
     "./index.html",
-    "./styles.css",
+    "./styles.css?v=5",
     "./theme.js",
     "./main.js",
     "./tasks.js",
@@ -53,7 +53,7 @@ self.addEventListener("fetch", (event) => {
     if (url.origin !== self.location.origin) return;
 
     event.respondWith(
-        fetch(req)
+        fetch(req, { cache: "no-cache" })
             .then((networkResp) => {
                 if (networkResp && networkResp.ok) {
                     const copy = networkResp.clone();
