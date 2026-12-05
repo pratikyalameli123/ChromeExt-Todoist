@@ -2452,8 +2452,68 @@ textarea:focus-visible {
         padding: 4px;
     }
 
+    .tasks-pane:has(#composer-form:not([hidden])) #open-composer-btn {
+        display: none;
+    }
+
     .composer-card {
         padding: 14px;
+        overflow: hidden;
+    }
+
+    .composer-fields {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .date-range-group {
+        grid-column: 1 / -1;
+        width: 100%;
+        height: auto;
+        min-height: 44px;
+        padding: 6px 10px;
+        flex-wrap: wrap;
+        gap: 6px 10px;
+    }
+
+    .date-pill-label {
+        flex: 1 1 130px;
+        min-width: 0;
+        justify-content: space-between;
+    }
+
+    .date-pill-input {
+        min-width: 0;
+        max-width: 120px;
+        font-size: 14px;
+    }
+
+    .date-range-sep {
+        display: none;
+    }
+
+    .composer-fields .field-pill {
+        width: 100%;
+        min-width: 0;
+        height: 42px;
+        font-size: 15px;
+    }
+
+    .tags-pill-input {
+        grid-column: 1 / -1;
+        width: 100%;
+    }
+
+    #toggle-notes-btn {
+        grid-column: 1 / -1;
+        justify-self: start;
+    }
+
+    .composer-actions {
+        width: 100%;
+        justify-content: flex-end;
     }
 
     .composer-meta-row,
