@@ -1580,6 +1580,10 @@ async function init() {
     bindExternalSync();
     syncMod.init();
 
+    if (!ExtensionBridge.isExtensionContext() && "serviceWorker" in navigator) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
     if (rollover.length > 0) {
         showToast(
             `Moved ${rollover.length} unfinished task${rollover.length === 1 ? "" : "s"} from earlier dates to Today.`,

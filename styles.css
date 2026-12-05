@@ -2033,7 +2033,7 @@ textarea:focus-visible {
 
 @media (max-width: 640px) {
     .app-shell {
-        padding: 14px 14px calc(20px + env(safe-area-inset-bottom, 0px));
+        padding: 14px 14px calc(22px + env(safe-area-inset-bottom, 0px));
     }
 
     .topbar {
@@ -2041,6 +2041,17 @@ textarea:focus-visible {
         row-gap: 12px;
         padding-bottom: 14px;
         margin-bottom: 16px;
+    }
+
+    .navbar-tabs {
+        width: 100%;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .nav-tab {
+        justify-content: center;
+        height: 36px;
     }
 
     .topbar-controls {
@@ -2057,11 +2068,19 @@ textarea:focus-visible {
     .search-input,
     .search-input:focus {
         width: 100%;
+        height: 38px;
         font-size: 16px;
+    }
+
+    .search-kbd-hint,
+    .btn-kbd,
+    .cal-shortcuts-hint {
+        display: none;
     }
 
     .utility-group {
         flex-wrap: wrap;
+        gap: 1px;
     }
 
     .icon-btn {
@@ -2070,7 +2089,12 @@ textarea:focus-visible {
     }
 
     .sync-trigger-btn {
-        height: 34px;
+        height: 36px;
+        padding: 0 12px;
+    }
+
+    .day-heading {
+        font-size: 1.5rem;
     }
 
     .toolbar {
@@ -2078,14 +2102,36 @@ textarea:focus-visible {
         gap: 10px;
     }
 
+    .filter-group {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+    }
+
+    .filter-btn {
+        justify-content: center;
+        height: 34px;
+    }
+
     .toolbar-actions {
         width: 100%;
         justify-content: space-between;
+        gap: 10px;
+    }
+
+    .toolbar-actions .primary-btn {
+        flex: 1;
+        justify-content: center;
+        height: 40px;
+    }
+
+    .sort-select {
+        height: 40px;
     }
 
     .task-item {
         flex-wrap: wrap;
-        padding: 12px 13px;
+        padding: 13px 14px;
         gap: 10px;
     }
 
@@ -2101,11 +2147,31 @@ textarea:focus-visible {
         width: 100%;
         justify-content: flex-end;
         padding-left: 30px;
+        border-top: 1px solid var(--border);
+        padding-top: 6px;
+        margin-top: 2px;
     }
 
     .row-action-btn {
-        width: 32px;
-        height: 32px;
+        width: 34px;
+        height: 34px;
+    }
+
+    .calendar-card {
+        padding: 16px;
+    }
+
+    .cal-day {
+        min-height: 38px;
+        font-size: 0.9rem;
+    }
+
+    .stats-row {
+        gap: 8px;
+    }
+
+    .stat-card {
+        padding: 12px 8px;
     }
 
     .composer-card {
@@ -2142,13 +2208,19 @@ textarea:focus-visible {
 
     .modal-backdrop {
         padding: 16px 12px calc(16px + env(safe-area-inset-bottom, 0px));
-        align-items: center;
+        align-items: flex-end;
     }
 
     .modal-card,
     .cmd-palette {
         max-height: calc(100dvh - 32px);
         overflow-y: auto;
+    }
+
+    .sync-form .btn-solid-sm,
+    .sync-actions-row button {
+        height: 40px;
+        font-size: 0.875rem;
     }
 
     .toast {
