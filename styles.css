@@ -2276,33 +2276,39 @@ textarea:focus-visible {
     }
 
     .tasks-toolbar {
-        flex-direction: column;
-        align-items: stretch;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: nowrap;
         gap: var(--space-2);
     }
 
     .filter-group {
-        width: 100%;
+        flex: 1;
+        min-width: 0;
+        width: auto;
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     .filter-btn {
         justify-content: center;
         min-height: 44px;
-        padding: 0 8px;
+        padding: 0 6px;
+        font-size: 0.78rem;
+        gap: 4px;
     }
 
     .toolbar-actions {
-        width: 100%;
+        width: auto;
+        flex-shrink: 0;
         justify-content: flex-end;
-        gap: var(--space-2);
+        gap: 6px;
     }
 
-    .sort-select {
-        min-height: 44px;
-        padding: 0 12px;
-        font-size: var(--text-sm);
+    .sort-icon-btn {
+        width: 44px;
+        height: 44px;
     }
 
     /* Thumb-reachable bottom-right "+" FAB for New Task */
@@ -2650,7 +2656,8 @@ textarea:focus-visible {
     .sync-trigger-btn,
     .settings-tool-btn,
     .mobile-header-icon-btn,
-    .mobile-cal-toggle-btn {
+    .mobile-cal-toggle-btn,
+    .sort-icon-btn {
         transition: background-color 180ms var(--ease-curve), color 180ms var(--ease-curve), opacity 180ms var(--ease-curve), box-shadow 180ms var(--ease-curve), transform 180ms var(--ease-curve);
     }
 
@@ -2662,7 +2669,8 @@ textarea:focus-visible {
 
     .icon-btn:hover:not(:disabled),
     .sync-trigger-btn:hover:not(:disabled),
-    .settings-tool-btn:hover:not(:disabled) {
+    .settings-tool-btn:hover:not(:disabled),
+    .sort-icon-btn:hover:not(:disabled) {
         box-shadow: 0 0 0 1px var(--border-strong), var(--shadow-xs);
     }
 
@@ -2683,7 +2691,8 @@ textarea:focus-visible {
     .sync-trigger-btn:active:not(:disabled),
     .settings-tool-btn:active:not(:disabled),
     .mobile-header-icon-btn:active:not(:disabled),
-    .mobile-cal-toggle-btn:active:not(:disabled) {
+    .mobile-cal-toggle-btn:active:not(:disabled),
+    .sort-icon-btn:active:not(:disabled) {
         transform: scale(0.97);
     }
 
@@ -2981,9 +2990,33 @@ textarea:focus-visible {
     gap: 8px;
 }
 
-.sort-select {
-    height: 30px;
-    font-size: 0.78rem;
+.sort-icon-btn {
+    position: relative;
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-md);
+    background-color: var(--surface);
+    box-shadow: 0 0 0 1px var(--border);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.sort-icon-btn:hover {
+    background-color: var(--surface-subtle);
+    color: var(--text);
+}
+
+.sort-icon-btn .sort-select {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+    font-size: 16px;
 }
 
 .btn-clear-completed {
@@ -3135,10 +3168,10 @@ textarea:focus-visible {
 
 .stat-cell {
     display: flex;
-    flex-direction: row;
-    align-items: baseline;
-    justify-content: center;
-    gap: 6px;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 3px;
     min-width: 0;
 }
 
@@ -3153,9 +3186,7 @@ textarea:focus-visible {
 .stat-label {
     font-size: var(--text-xs);
     color: var(--text-muted);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.25;
 }
 
 .pomo-bar {

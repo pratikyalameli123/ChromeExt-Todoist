@@ -13,7 +13,7 @@
     <link rel="icon" type="image/png" href="icons/icon48.png">
     <link rel="apple-touch-icon" href="icons/icon128.png">
     <link rel="manifest" href="app.webmanifest">
-    <link rel="stylesheet" href="styles.css?v=6">
+    <link rel="stylesheet" href="styles.css?v=7">
     <script src="theme.js"></script>
 </head>
 
@@ -199,12 +199,17 @@
                     </div>
 
                     <div class="toolbar-actions">
-                        <select id="task-sort-select" class="field-pill sort-select" aria-label="Sort tasks">
-                            <option value="time">Sort: Time</option>
-                            <option value="manual">Sort: Manual</option>
-                            <option value="priority">Sort: Priority</option>
-                            <option value="title">Sort: Title</option>
-                        </select>
+                        <div class="sort-icon-btn" title="Sort tasks">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                            </svg>
+                            <select id="task-sort-select" class="sort-select" aria-label="Sort tasks">
+                                <option value="time">Sort: Time</option>
+                                <option value="manual">Sort: Manual</option>
+                                <option value="priority">Sort: Priority</option>
+                                <option value="title">Sort: Title</option>
+                            </select>
+                        </div>
                         <button id="clear-completed-btn" class="btn-ghost btn-clear-completed" type="button" hidden>Clear completed</button>
                         <button id="open-composer-btn" class="primary-btn" type="button" title="New task (N)">
                             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
