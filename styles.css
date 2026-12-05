@@ -2142,6 +2142,23 @@ textarea:focus-visible {
 }
 
 @media (max-width: 640px) {
+    :root {
+        --font-display: var(--font-sans);
+        --font-mono: var(--font-sans);
+    }
+
+    body,
+    button,
+    input,
+    select,
+    textarea,
+    code,
+    kbd,
+    pre,
+    .import-plan-textarea {
+        font-family: var(--font-sans) !important;
+    }
+
     .app-shell {
         padding: 0 18px calc(88px + env(safe-area-inset-bottom, 0px));
     }
