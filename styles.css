@@ -85,11 +85,31 @@
 
     /* Semantic Status & Priority Markers */
     --prio-low: #94a3b8;
-    --prio-medium: #a1a1aa;
-    --prio-high: #f87171;
+    --prio-medium: #f59e0b;
+    --prio-high: #ef4444;
     --overdue: #ef4444;
     --danger: #dc2626;
     --danger-soft: rgba(220, 38, 38, 0.1);
+
+    /* Distinct Task & Subtask Palette (Light Theme) */
+    --task-bg: #ffffff;
+    --task-fg: #0f172a;
+    --task-notes-fg: #475569;
+    --task-high-bg: #fff5f5;
+    --task-high-fg: #991b1b;
+    --task-high-border: rgba(239, 68, 68, 0.28);
+    --task-med-bg: #fffbeb;
+    --task-med-fg: #92400e;
+    --task-med-border: rgba(245, 158, 11, 0.28);
+    --task-low-bg: #f8fafc;
+    --task-low-fg: #334155;
+    --task-focus-bg: #eff6ff;
+    --task-focus-fg: #1e3a8a;
+    --subtask-tray-bg: #f1f5f9;
+    --subtask-bg: #e0f2fe;
+    --subtask-bg-hover: #bae6fd;
+    --subtask-fg: #0c4a6e;
+    --subtask-border: rgba(14, 165, 233, 0.28);
 
     /* 8px Spacing Grid & Type Scale (12 / 14 / 16 / 20 / 28px) */
     --space-1: 4px;
@@ -141,11 +161,31 @@
         --accent-glow: 0 4px 18px rgba(59, 130, 246, 0.3);
 
         --prio-low: #64748b;
-        --prio-medium: #9ca3af;
+        --prio-medium: #fbbf24;
         --prio-high: #f87171;
         --overdue: #f87171;
         --danger: #f87171;
         --danger-soft: rgba(248, 113, 113, 0.12);
+
+        /* Distinct Task & Subtask Palette (Dark Theme) */
+        --task-bg: #181d28;
+        --task-fg: #f8fafc;
+        --task-notes-fg: #94a3b8;
+        --task-high-bg: #27161c;
+        --task-high-fg: #fecaca;
+        --task-high-border: rgba(248, 113, 113, 0.34);
+        --task-med-bg: #231d14;
+        --task-med-fg: #fde68a;
+        --task-med-border: rgba(251, 191, 36, 0.28);
+        --task-low-bg: #151923;
+        --task-low-fg: #e2e8f0;
+        --task-focus-bg: #16233b;
+        --task-focus-fg: #dbeafe;
+        --subtask-tray-bg: #0f131b;
+        --subtask-bg: #12263a;
+        --subtask-bg-hover: #17344f;
+        --subtask-fg: #7dd3fc;
+        --subtask-border: rgba(56, 189, 248, 0.24);
     }
 }
 
@@ -172,11 +212,30 @@
     --accent-glow: 0 4px 18px rgba(59, 130, 246, 0.3);
 
     --prio-low: #64748b;
-    --prio-medium: #9ca3af;
+    --prio-medium: #fbbf24;
     --prio-high: #f87171;
     --overdue: #f87171;
     --danger: #f87171;
     --danger-soft: rgba(248, 113, 113, 0.12);
+
+    --task-bg: #181d28;
+    --task-fg: #f8fafc;
+    --task-notes-fg: #94a3b8;
+    --task-high-bg: #27161c;
+    --task-high-fg: #fecaca;
+    --task-high-border: rgba(248, 113, 113, 0.34);
+    --task-med-bg: #231d14;
+    --task-med-fg: #fde68a;
+    --task-med-border: rgba(251, 191, 36, 0.28);
+    --task-low-bg: #151923;
+    --task-low-fg: #e2e8f0;
+    --task-focus-bg: #16233b;
+    --task-focus-fg: #dbeafe;
+    --subtask-tray-bg: #0f131b;
+    --subtask-bg: #12263a;
+    --subtask-bg-hover: #17344f;
+    --subtask-fg: #7dd3fc;
+    --subtask-border: rgba(56, 189, 248, 0.24);
 }
 
 *,
@@ -836,8 +895,26 @@ textarea:focus-visible {
     gap: 12px;
     padding: 14px 16px;
     border-radius: var(--radius-lg);
-    background-color: var(--surface);
+    background-color: var(--task-bg);
+    color: var(--task-fg);
     box-shadow: var(--shadow-xs), 0 0 0 1px var(--border);
+}
+
+.task-item[data-priority="high"]:not(.is-done) {
+    background-color: var(--task-high-bg);
+    color: var(--task-high-fg);
+    box-shadow: var(--shadow-xs), 0 0 0 1px var(--task-high-border);
+}
+
+.task-item[data-priority="medium"]:not(.is-done) {
+    background-color: var(--task-med-bg);
+    color: var(--task-med-fg);
+    box-shadow: var(--shadow-xs), 0 0 0 1px var(--task-med-border);
+}
+
+.task-item[data-priority="low"]:not(.is-done) {
+    background-color: var(--task-low-bg);
+    color: var(--task-low-fg);
 }
 
 .task-item.is-deleting {
@@ -852,6 +929,7 @@ textarea:focus-visible {
 
 .task-item.is-done {
     background-color: var(--surface-subtle);
+    color: var(--text-faint);
     box-shadow: 0 0 0 1px var(--border);
 }
 
@@ -871,8 +949,8 @@ textarea:focus-visible {
     left: 0;
     top: 12px;
     bottom: 12px;
-    width: 3px;
-    border-radius: 0 3px 3px 0;
+    width: 3.5px;
+    border-radius: 0 4px 4px 0;
     background-color: transparent;
     transition: background-color var(--ease);
 }
@@ -885,9 +963,14 @@ textarea:focus-visible {
     background-color: var(--prio-medium);
 }
 
+.task-item[data-priority="low"]:not(.is-done)::before {
+    background-color: var(--prio-low);
+}
+
 .task-item.is-focused:not(.is-done) {
-    background-color: var(--surface);
-    box-shadow: var(--shadow-sm), 0 0 0 1px var(--accent-ring);
+    background-color: var(--task-focus-bg);
+    color: var(--task-focus-fg);
+    box-shadow: var(--shadow-sm), 0 0 0 1.5px var(--accent-ring);
 }
 
 .focus-section-header {
@@ -916,34 +999,44 @@ textarea:focus-visible {
 
 /* Inline Subtasks / Mini-Checklist */
 .subtasks-wrap {
-    margin-top: 8px;
-    padding-top: 8px;
-    border-top: 1px solid var(--border);
+    margin-top: 10px;
+    padding: 8px;
+    border-radius: var(--radius-sm);
+    background-color: var(--subtask-tray-bg);
+    border: 1px solid var(--border);
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
 }
 
 .subtask-row {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 2px 4px;
-    border-radius: 6px;
-    font-size: 0.83rem;
-    transition: background-color var(--ease);
+    gap: 9px;
+    padding: 6px 10px;
+    border-radius: 8px;
+    background-color: var(--subtask-bg);
+    box-shadow: inset 0 0 0 1px var(--subtask-border);
+    font-size: 0.85rem;
+    transition: background-color var(--ease), transform var(--ease);
 }
 
 .subtask-row:hover {
+    background-color: var(--subtask-bg-hover);
+}
+
+.subtask-row.is-done {
     background-color: var(--surface-subtle);
+    box-shadow: inset 0 0 0 1px var(--border);
+    opacity: 0.72;
 }
 
 .subtask-check-btn {
     flex-shrink: 0;
-    width: 15px;
-    height: 15px;
+    width: 16px;
+    height: 16px;
     border-radius: 5px;
-    border: 1.5px solid var(--border-strong);
+    border: 1.5px solid var(--subtask-fg);
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -963,7 +1056,8 @@ textarea:focus-visible {
 .subtask-title {
     flex: 1;
     min-width: 0;
-    color: var(--text);
+    font-weight: 500;
+    color: var(--subtask-fg);
     word-break: break-word;
 }
 
@@ -1125,9 +1219,10 @@ textarea:focus-visible {
 
 .task-title {
     font-size: var(--text-base);
-    font-weight: 500;
+    font-weight: 600;
     letter-spacing: -0.01em;
     line-height: 1.45;
+    color: inherit;
     word-break: break-word;
     text-decoration: line-through;
     text-decoration-color: transparent;
@@ -1175,7 +1270,7 @@ textarea:focus-visible {
 .task-notes {
     margin: 0;
     font-size: 0.83rem;
-    color: var(--text-muted);
+    color: var(--task-notes-fg);
     line-height: 1.48;
     white-space: pre-wrap;
     word-break: break-word;
@@ -2391,6 +2486,16 @@ textarea:focus-visible {
     .row-action-btn {
         min-width: 44px;
         min-height: 44px;
+    }
+
+    .subtask-row {
+        min-height: 44px;
+        padding: 8px 10px;
+    }
+
+    .subtask-check-btn {
+        width: 18px;
+        height: 18px;
     }
 
     /* Mobile Collapsible Calendar Toggle */
