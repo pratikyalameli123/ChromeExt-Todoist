@@ -4,6 +4,7 @@
    ========================================================================== */
 
 import { Storage } from "./storage.js";
+import { createSyncModule } from "./sync.js";
 import { toDateKey, fromDateKey, getTodayKey, addDays, formatFullDate, formatShortDate, escapeHtml } from "./dates.js";
 import { resolveDateToken, parseQuickAdd } from "./parser.js";
 import { createTasksModule, buildMarkdownExport } from "./tasks.js";
@@ -185,7 +186,23 @@ const dom = {
     copyDateCloseBtn: document.getElementById("copy-date-close-btn"),
     copyDateForm: document.getElementById("copy-date-form"),
     copyDateTaskLabel: document.getElementById("copy-date-task-label"),
-    copyDateInput: document.getElementById("copy-date-input")
+    copyDateInput: document.getElementById("copy-date-input"),
+    syncOpenBtn: document.getElementById("sync-open-btn"),
+    syncTriggerLabel: document.getElementById("sync-trigger-label"),
+    syncBackdrop: document.getElementById("sync-modal-backdrop"),
+    syncCloseBtn: document.getElementById("sync-close-btn"),
+    syncBadge: document.getElementById("sync-badge"),
+    syncSignedOutPanel: document.getElementById("sync-signed-out-panel"),
+    syncForm: document.getElementById("sync-form"),
+    syncEmailInput: document.getElementById("sync-email-input"),
+    syncPasswordInput: document.getElementById("sync-password-input"),
+    syncSignInBtn: document.getElementById("sync-signin-btn"),
+    syncError: document.getElementById("sync-error"),
+    syncSignedInPanel: document.getElementById("sync-signed-in-panel"),
+    syncAccountEmail: document.getElementById("sync-account-email"),
+    syncStatusText: document.getElementById("sync-status-text"),
+    syncNowBtn: document.getElementById("sync-now-btn"),
+    syncSignOutBtn: document.getElementById("sync-signout-btn")
 };
 
 /* -------------------- Shared Module Context -------------------- */
@@ -215,6 +232,49 @@ const ctx = {
 const tasksMod = createTasksModule(ctx);
 const calendarMod = createCalendarModule(ctx);
 const plannerMod = createPlannerModule(ctx);
+
+function renderSyncStatus(status) {
+    if (dom.syncOpenBtn && dom.syncTriggerLabel) {
+        dom.syncTriggerLabel.textContent = status.signedIn ? "Synced" : "Local";
+        dom.syncOpenBtn.classList.toggle("is-synced", Boolean(status.signedIn));
+        dom.syncOpenBtn.title = status.signedIn
+            ? `Synced (${status.email || "account"})`
+            : "Local — click to sign in for cloud sync";
+    }
+    if (!dom.syncBadge || !dom.syncSignedOutPanel || !dom.syncSignedInPanel) return;
+    if (status.signedIn) {
+        dom.syncBadge.textContent = "Synced";
+        dom.syncBadge.classList.add("is-connected");
+        dom.syncSignedOutPanel.hidden = true;
+        dom.syncSignedInPanel.hidden = false;
+        if (dom.syncAccountEmail) dom.syncAccountEmail.textContent = status.email || "Signed in";
+        if (dom.syncStatusText) {
+            dom.syncStatusText.textContent = status.message || (status.lastSyncedAt ? "Connected" : "");
+        }
+    } else {
+        dom.syncBadge.textContent = "Local";
+        dom.syncBadge.classList.remove("is-connected");
+        dom.syncSignedOutPanel.hidden = false;
+        dom.syncSignedInPanel.hidden = true;
+        if (status.message && dom.syncError) {
+            dom.syncError.textContent = status.message;
+            dom.syncError.hidden = false;
+        }
+    }
+}
+
+async function applySyncedDataset(remoteData) {
+    clearTimeout(state.saveTimer);
+    state.saveTimer = null;
+    const fresh = await Storage.importData(remoteData);
+    applyLoadedDatasetToState(fresh);
+}
+
+const syncMod = createSyncModule({
+    getLocalData: () => state.data,
+    applyRemoteData: applySyncedDataset,
+    onStatusChange: renderSyncStatus
+});
 
 /* -------------------- Chrome / Brave Extension Ready-Hooks -------------------- */
 
@@ -320,17 +380,20 @@ function syncPlansIntoDataset() {
 function scheduleSave() {
     syncPlansIntoDataset();
     clearTimeout(state.saveTimer);
-    state.saveTimer = setTimeout(() => {
+    state.saveTimer = setTimeout(async () => {
         state.saveTimer = null;
-        Storage.save(state.data);
+        await Storage.save(state.data);
+        syncMod.markLocalDirty();
     }, 300);
 }
 
-function flushSaveNow() {
+async function flushSaveNow() {
     syncPlansIntoDataset();
     clearTimeout(state.saveTimer);
     state.saveTimer = null;
-    return Storage.save(state.data);
+    const ok = await Storage.save(state.data);
+    if (ok) syncMod.markLocalDirty();
+    return ok;
 }
 
 /* -------------------- Theme Management -------------------- */
@@ -908,6 +971,23 @@ function closeSettingsModal() {
     if (dom.settingsBackdrop) dom.settingsBackdrop.hidden = true;
 }
 
+function openSyncModal() {
+    if (!dom.syncBackdrop) return;
+    if (dom.syncError) {
+        dom.syncError.textContent = "";
+        dom.syncError.hidden = true;
+    }
+    dom.syncBackdrop.hidden = false;
+    const status = syncMod.getStatus();
+    if (!status.signedIn && dom.syncEmailInput) {
+        dom.syncEmailInput.focus();
+    }
+}
+
+function closeSyncModal() {
+    if (dom.syncBackdrop) dom.syncBackdrop.hidden = true;
+}
+
 function downloadTextFile(filename, content, mimeType) {
     const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
@@ -1098,6 +1178,67 @@ function bindEvents() {
         });
     }
 
+    if (dom.syncOpenBtn) {
+        dom.syncOpenBtn.addEventListener("click", openSyncModal);
+    }
+    if (dom.syncBackdrop) {
+        dom.syncBackdrop.addEventListener("click", (e) => {
+            if (e.target === dom.syncBackdrop) closeSyncModal();
+        });
+    }
+    if (dom.syncCloseBtn) {
+        dom.syncCloseBtn.addEventListener("click", closeSyncModal);
+    }
+
+    if (dom.syncForm) {
+        dom.syncForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (dom.syncError) {
+                dom.syncError.textContent = "";
+                dom.syncError.hidden = true;
+            }
+            if (dom.syncSignInBtn) {
+                dom.syncSignInBtn.disabled = true;
+                dom.syncSignInBtn.textContent = "Signing in...";
+            }
+            try {
+                await syncMod.signIn(dom.syncEmailInput.value, dom.syncPasswordInput.value);
+                if (dom.syncPasswordInput) dom.syncPasswordInput.value = "";
+                showToast("Signed in — cloud sync active.");
+            } catch (err) {
+                if (dom.syncError) {
+                    dom.syncError.textContent = err && err.message ? err.message : "Sign-in failed.";
+                    dom.syncError.hidden = false;
+                }
+            } finally {
+                if (dom.syncSignInBtn) {
+                    dom.syncSignInBtn.disabled = false;
+                    dom.syncSignInBtn.textContent = "Sign in";
+                }
+            }
+        });
+    }
+
+    if (dom.syncNowBtn) {
+        dom.syncNowBtn.addEventListener("click", async () => {
+            dom.syncNowBtn.disabled = true;
+            const res = await syncMod.syncNow();
+            dom.syncNowBtn.disabled = false;
+            if (res.ok) {
+                showToast(res.action === "pulled" ? "Updated from cloud." : "Synced with cloud.");
+            } else if (res.error) {
+                showToast(res.error);
+            }
+        });
+    }
+
+    if (dom.syncSignOutBtn) {
+        dom.syncSignOutBtn.addEventListener("click", async () => {
+            await syncMod.signOut();
+            showToast("Signed out — local storage intact.");
+        });
+    }
+
     if (dom.quickLinksAddBtn) {
         dom.quickLinksAddBtn.addEventListener("click", () => {
             if (!dom.quickLinkForm) return;
@@ -1269,6 +1410,10 @@ function bindEvents() {
                 closeSettingsModal();
                 return;
             }
+            if (dom.syncBackdrop && !dom.syncBackdrop.hidden) {
+                closeSyncModal();
+                return;
+            }
             if (dom.shortcutsBackdrop && !dom.shortcutsBackdrop.hidden) {
                 closeShortcutsModal();
                 return;
@@ -1348,11 +1493,24 @@ function bindEvents() {
         }
     });
 
-    /* Flush pending writes when tab hides or page unloads */
-    document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "hidden" && state.saveTimer) {
-            flushSaveNow();
+    /* Flush pending writes when tab hides, and pull cloud updates when returning */
+    document.addEventListener("visibilitychange", async () => {
+        if (document.visibilityState === "hidden") {
+            if (state.saveTimer) {
+                await flushSaveNow();
+            }
+            syncMod.flushPushNow();
+        } else if (document.visibilityState === "visible") {
+            syncMod.syncOnFocus();
         }
+    });
+
+    window.addEventListener("focus", () => {
+        syncMod.syncOnFocus();
+    });
+
+    window.addEventListener("online", () => {
+        syncMod.syncOnFocus();
     });
 
     window.addEventListener("pagehide", () => {
@@ -1364,29 +1522,33 @@ function bindEvents() {
 
 /* -------------------- Multi-Tab Sync -------------------- */
 
+function applyLoadedDatasetToState(fresh) {
+    state.data = fresh;
+    state.plans = Array.isArray(fresh.plans) ? fresh.plans : [];
+    state.templates = Array.isArray(fresh.templates) ? fresh.templates : [];
+    if (!state.plans.some((p) => p.id === state.activePlanId)) {
+        state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
+    }
+    state.editingTaskId = null;
+    state.editingTaskDate = null;
+
+    applySettings();
+    plannerMod.updateNavBadge();
+    ExtensionBridge.updateBadge();
+    if (state.activeView === "planner") {
+        plannerMod.renderPlanner();
+    } else {
+        calendarMod.renderCalendar();
+        tasksMod.renderTaskList();
+    }
+}
+
 function bindExternalSync() {
     Storage.onExternalChange(async () => {
         clearTimeout(state.saveTimer);
         state.saveTimer = null;
         const fresh = await Storage.load();
-        state.data = fresh;
-        state.plans = Array.isArray(fresh.plans) ? fresh.plans : [];
-        state.templates = Array.isArray(fresh.templates) ? fresh.templates : [];
-        if (!state.plans.some((p) => p.id === state.activePlanId)) {
-            state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
-        }
-        state.editingTaskId = null;
-        state.editingTaskDate = null;
-
-        applySettings();
-        plannerMod.updateNavBadge();
-        ExtensionBridge.updateBadge();
-        if (state.activeView === "planner") {
-            plannerMod.renderPlanner();
-        } else {
-            calendarMod.renderCalendar();
-            tasksMod.renderTaskList();
-        }
+        applyLoadedDatasetToState(fresh);
     });
 }
 
@@ -1416,6 +1578,7 @@ async function init() {
     tasksMod.renderTaskList();
     bindEvents();
     bindExternalSync();
+    syncMod.init();
 
     if (rollover.length > 0) {
         showToast(
