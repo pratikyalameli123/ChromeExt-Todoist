@@ -393,6 +393,7 @@ textarea:focus-visible {
 
 /* Left Pane: Selected Date To-Do List */
 .tasks-pane {
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 20px;
@@ -1224,12 +1225,15 @@ textarea:focus-visible {
 .calendar-column {
     position: sticky;
     top: 28px;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: 14px;
 }
 
 .calendar-pane {
+    min-width: 0;
+    width: 100%;
     background-color: var(--surface);
     box-shadow: var(--shadow-sm), 0 0 0 1px var(--border);
     border-radius: var(--radius-lg);
@@ -1304,7 +1308,7 @@ textarea:focus-visible {
 
 .cal-weekdays {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     text-align: center;
     font-size: 0.75rem;
     font-weight: 600;
@@ -1317,7 +1321,7 @@ textarea:focus-visible {
 
 .cal-grid {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 6px;
 }
 
@@ -2157,13 +2161,34 @@ textarea:focus-visible {
         height: 34px;
     }
 
-    .calendar-card {
-        padding: 16px;
+    .calendar-pane {
+        padding: 14px 12px;
+        gap: 12px;
+    }
+
+    .cal-header {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .cal-weekdays {
+        font-size: 0.68rem;
+        letter-spacing: 0.04em;
+    }
+
+    .cal-grid {
+        gap: 4px;
     }
 
     .cal-day {
-        min-height: 38px;
-        font-size: 0.9rem;
+        min-height: 0;
+        max-height: 44px;
+        font-size: 0.875rem;
+    }
+
+    .cal-legend {
+        flex-wrap: wrap;
+        gap: 8px;
     }
 
     .stats-row {
