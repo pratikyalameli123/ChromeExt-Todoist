@@ -596,6 +596,26 @@ export function createTasksModule(ctx) {
 
     /* -------------------- Composer (Quick-Add) -------------------- */
 
+    function syncMobileComposerChips() {
+        const chipsEl = document.getElementById("composer-mobile-chips");
+        if (!chipsEl) return;
+        const prio = dom.composerPriority ? dom.composerPriority.value : "medium";
+        for (const btn of chipsEl.querySelectorAll("[data-chip-priority]")) {
+            btn.classList.toggle("is-selected", btn.dataset.chipPriority === prio);
+        }
+        const todayKey = getTodayKey();
+        const tomorrowKey = addDays(todayKey, 1);
+        const fromVal = dom.composerFromDate ? dom.composerFromDate.value : todayKey;
+        const toVal = dom.composerToDate ? dom.composerToDate.value : fromVal;
+        const dateMode = fromVal === todayKey && toVal === todayKey
+            ? "today"
+            : (fromVal === tomorrowKey && toVal === tomorrowKey ? "tomorrow" : "custom");
+        for (const btn of chipsEl.querySelectorAll("[data-chip-date]")) {
+            btn.classList.toggle("is-selected", btn.dataset.chipDate === dateMode);
+        }
+        dom.composerForm.classList.toggle("show-custom-dates", dateMode === "custom");
+    }
+
     function openComposer() {
         const todayKey = getTodayKey();
         const isSearching = state.searchQuery.trim().length > 0;
@@ -605,6 +625,8 @@ export function createTasksModule(ctx) {
         }
 
         const defaultDate = state.selectedDate < todayKey ? todayKey : state.selectedDate;
+        const backdrop = document.getElementById("composer-backdrop");
+        if (backdrop) backdrop.hidden = false;
         dom.composerForm.hidden = false;
         dom.composerFromDate.min = todayKey;
         dom.composerFromDate.value = defaultDate;
@@ -624,10 +646,14 @@ export function createTasksModule(ctx) {
         dom.composerNotes.hidden = true;
         dom.toggleNotesBtn.textContent = "+ Note";
         dom.quickParsePreview.replaceChildren();
+        syncMobileComposerChips();
         dom.composerTitle.focus();
     }
 
     function closeComposer() {
+        const backdrop = document.getElementById("composer-backdrop");
+        if (backdrop) backdrop.hidden = true;
+        dom.composerForm.classList.remove("show-custom-dates");
         dom.composerForm.hidden = true;
         dom.composerForm.reset();
         dom.quickParsePreview.replaceChildren();
@@ -738,7 +764,7 @@ export function createTasksModule(ctx) {
         }
 
         if (isSearching) {
-            dom.selectedDateSubtitle.textContent = "SEARCH ACROSS ALL DATES";
+            dom.selectedDateSubtitle.textContent = "Search Across All Dates";
             dom.selectedDateSubtitle.classList.remove("is-muted");
             dom.selectedDateHeading.textContent = `Results for "${state.searchQuery.trim()}"`;
             dom.moveUnfinishedBtn.hidden = true;
@@ -751,19 +777,19 @@ export function createTasksModule(ctx) {
         dom.selectedDateHeading.textContent = formatFullDate(state.selectedDate);
 
         if (state.selectedDate === todayKey) {
-            dom.selectedDateSubtitle.textContent = "TODAY";
+            dom.selectedDateSubtitle.textContent = "Today";
             dom.selectedDateSubtitle.classList.remove("is-muted");
         } else if (state.selectedDate === addDays(todayKey, 1)) {
-            dom.selectedDateSubtitle.textContent = "TOMORROW";
+            dom.selectedDateSubtitle.textContent = "Tomorrow";
             dom.selectedDateSubtitle.classList.remove("is-muted");
         } else if (state.selectedDate > todayKey) {
             const diffDays = Math.round(
                 (fromDateKey(state.selectedDate).getTime() - fromDateKey(todayKey).getTime()) / 86400000
             );
-            dom.selectedDateSubtitle.textContent = `IN ${diffDays} DAYS`;
+            dom.selectedDateSubtitle.textContent = `In ${diffDays} days`;
             dom.selectedDateSubtitle.classList.remove("is-muted");
         } else {
-            dom.selectedDateSubtitle.textContent = "PAST DATE · READ ONLY";
+            dom.selectedDateSubtitle.textContent = "Past Date · Read Only";
             dom.selectedDateSubtitle.classList.add("is-muted");
         }
 
@@ -800,37 +826,34 @@ export function createTasksModule(ctx) {
     function renderEmptyState(isSearching) {
         const todayKey = getTodayKey();
         const isPastDate = !isSearching && state.selectedDate < todayKey;
-        let title = "No tasks scheduled for this day";
-        let sub = "Press N or click New Task to plan something.";
-        let tip = "";
+        let title = "No tasks scheduled for this day.";
+        let actionHtml = !isPastDate
+            ? `<button class="primary-btn" type="button" data-empty-action="new-task">+ New Task</button>`
+            : "";
 
         if (isSearching) {
-            title = "No matching tasks found";
-            sub = "Try another keyword or adjust your search filters.";
+            title = "No matching tasks found.";
+            actionHtml = "";
         } else if (state.filter === "active") {
-            title = "All tasks completed";
-            sub = "Everything on this day is checked off.";
+            title = "Everything on this day is done.";
+            actionHtml = "";
         } else if (state.filter === "completed") {
-            title = "No completed tasks yet";
-            sub = "Check off a task to see it here.";
+            title = "No completed tasks yet.";
+            actionHtml = "";
         } else if (isPastDate) {
-            title = "No tasks recorded on this date";
-            sub = "Select Today or a future date to add new tasks.";
-        } else {
-            const daySum = state.selectedDate.split("-").reduce((acc, n) => acc + Number(n), 0);
-            tip = EMPTY_TIPS[daySum % EMPTY_TIPS.length];
+            title = "No tasks recorded on this date.";
+            actionHtml = "";
         }
 
         dom.emptyState.innerHTML = `
           <div class="empty-state-icon" aria-hidden="true">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="9 11 12 14 22 4"></polyline>
               <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
             </svg>
           </div>
           <p class="empty-state-title">${escapeHtml(title)}</p>
-          <p class="empty-state-sub">${escapeHtml(sub)}</p>
-          ${tip ? `<p class="empty-state-tip">${escapeHtml(tip)}</p>` : ""}
+          ${actionHtml}
         `;
     }
 
@@ -958,13 +981,13 @@ export function createTasksModule(ctx) {
                 <div class="subtask-row${st.done ? " is-done" : ""}" data-subtask-id="${escapeHtml(st.id)}">
                   <button class="subtask-check-btn" type="button" data-action="toggle-subtask" aria-label="${st.done ? "Mark subtask incomplete" : "Mark subtask complete"}">
                     ${st.done
-                            ? `<svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`
+                            ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`
                             : ""
                         }
                   </button>
                   <span class="subtask-title">${escapeHtml(st.title)}</span>
                   <button class="subtask-del-btn" type="button" data-action="delete-subtask" aria-label="Remove subtask" title="Remove subtask">
-                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <line x1="18" y1="6" x2="6" y2="18"></line>
                       <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
@@ -974,7 +997,7 @@ export function createTasksModule(ctx) {
                 )
                 .join("")}
               <div class="subtask-add-row">
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="var(--text-faint)" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--text-faint)" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <line x1="12" y1="5" x2="12" y2="19"></line>
                   <line x1="5" y1="12" x2="19" y2="12"></line>
                 </svg>
@@ -1003,7 +1026,7 @@ export function createTasksModule(ctx) {
             </svg>
           </span>` : ""}
           <button class="task-check-btn" type="button" data-action="toggle" aria-label="${task.done ? "Mark as incomplete" : "Mark as complete"}">
-            <svg class="task-check-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="task-check-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="20 6 9 17 4 12"></polyline>
             </svg>
           </button>
@@ -1019,17 +1042,17 @@ export function createTasksModule(ctx) {
           <div class="task-actions">
             ${!task.done ? `
             <button class="row-action-btn" type="button" data-action="start-pomo" aria-label="Start focus timer" title="Start focus timer">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="6 4 20 12 6 20 6 4"></polygon>
               </svg>
             </button>` : ""}
             <button class="row-action-btn${task.focused ? " is-pinned" : ""}" type="button" data-action="toggle-focus" aria-label="${task.focused ? "Unpin from Top 3 Focus" : "Pin to Top 3 Focus"}" title="${task.focused ? "Unpin Focus" : "Pin to Top 3 Focus"}">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="${task.focused ? "currentColor" : "none"}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="${task.focused ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
               </svg>
             </button>
             <button class="row-action-btn" type="button" data-action="toggle-subtasks" aria-label="Add or toggle subtasks" title="Subtasks">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <line x1="8" y1="6" x2="21" y2="6"></line>
                 <line x1="8" y1="12" x2="21" y2="12"></line>
                 <line x1="8" y1="18" x2="21" y2="18"></line>
@@ -1039,13 +1062,13 @@ export function createTasksModule(ctx) {
               </svg>
             </button>
             <button class="row-action-btn" type="button" data-action="duplicate" aria-label="Duplicate task" title="Duplicate">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
                 <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
               </svg>
             </button>
             <button class="row-action-btn" type="button" data-action="copy-to-date" aria-label="Copy to another date" title="Copy to date">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                 <line x1="16" y1="2" x2="16" y2="6"></line>
                 <line x1="8" y1="2" x2="8" y2="6"></line>
@@ -1053,7 +1076,7 @@ export function createTasksModule(ctx) {
               </svg>
             </button>
             <button class="row-action-btn" type="button" data-action="edit" aria-label="Edit task" title="Edit">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
                 <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
               </svg>
@@ -1061,7 +1084,7 @@ export function createTasksModule(ctx) {
             ${!isRepeatingTask(task) && !task.done ? `
             <div class="task-action-menu-wrap">
               <button class="row-action-btn" type="button" data-action="toggle-snooze" aria-label="Snooze task" title="Snooze">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="12" cy="12" r="9"></circle>
                   <polyline points="12 7 12 12 15 14"></polyline>
                 </svg>
@@ -1078,7 +1101,7 @@ export function createTasksModule(ctx) {
               </div>
             </div>` : ""}
             <button class="row-action-btn is-danger" type="button" data-action="delete" aria-label="Delete task" title="Delete">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <polyline points="3 6 5 6 21 6"></polyline>
                 <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
                 <path d="M10 11v6"></path>
@@ -1443,6 +1466,55 @@ export function createTasksModule(ctx) {
         });
 
         dom.cancelComposerBtn.addEventListener("click", closeComposer);
+
+        const sheetCloseBtn = document.getElementById("composer-sheet-close");
+        if (sheetCloseBtn) sheetCloseBtn.addEventListener("click", closeComposer);
+
+        const composerBackdrop = document.getElementById("composer-backdrop");
+        if (composerBackdrop) composerBackdrop.addEventListener("click", closeComposer);
+
+        const mobileChips = document.getElementById("composer-mobile-chips");
+        if (mobileChips) {
+            mobileChips.addEventListener("click", (e) => {
+                const prioChip = e.target.closest("[data-chip-priority]");
+                if (prioChip && dom.composerPriority) {
+                    dom.composerPriority.value = prioChip.dataset.chipPriority;
+                    syncMobileComposerChips();
+                    return;
+                }
+                const dateChip = e.target.closest("[data-chip-date]");
+                if (dateChip) {
+                    const todayKey = getTodayKey();
+                    const mode = dateChip.dataset.chipDate;
+                    if (mode === "today") {
+                        dom.composerFromDate.value = todayKey;
+                        dom.composerToDate.min = todayKey;
+                        dom.composerToDate.value = todayKey;
+                    } else if (mode === "tomorrow") {
+                        const tmrw = addDays(todayKey, 1);
+                        dom.composerFromDate.value = tmrw;
+                        dom.composerToDate.min = tmrw;
+                        dom.composerToDate.value = tmrw;
+                    } else if (mode === "custom") {
+                        dom.composerForm.classList.add("show-custom-dates");
+                        dom.composerFromDate.focus();
+                        return;
+                    }
+                    syncMobileComposerChips();
+                }
+            });
+        }
+        if (dom.composerPriority) dom.composerPriority.addEventListener("change", syncMobileComposerChips);
+        if (dom.composerFromDate) dom.composerFromDate.addEventListener("change", syncMobileComposerChips);
+        if (dom.composerToDate) dom.composerToDate.addEventListener("change", syncMobileComposerChips);
+
+        if (dom.emptyState) {
+            dom.emptyState.addEventListener("click", (e) => {
+                if (e.target.closest('[data-empty-action="new-task"]')) {
+                    openComposer();
+                }
+            });
+        }
 
         dom.toggleNotesBtn.addEventListener("click", () => {
             const willShow = dom.composerNotes.hidden;

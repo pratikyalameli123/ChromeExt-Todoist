@@ -14,34 +14,31 @@
     <link rel="apple-touch-icon" href="icons/icon128.png">
     <link rel="manifest" href="app.webmanifest">
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter-400.woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=13">
+    <link rel="stylesheet" href="styles.css?v=14">
     <script src="keys.js"></script>
     <script src="theme.js"></script>
 </head>
 
 <body>
     <div class="app-shell">
-        <!-- Top Header: Decluttered Desktop Bar & Slim Sticky Phone Header -->
+        <!-- Top Header: Sticky Blurred Header, Identical on Tasks & Planner -->
         <header class="topbar">
-            <input id="mobile-search-toggle" class="mobile-toggle-input" type="checkbox" aria-hidden="true">
-            <input id="mobile-menu-toggle" class="mobile-toggle-input" type="checkbox" aria-hidden="true">
-
             <div class="greeting-block">
                 <h1 id="greeting-text" class="greeting-title">Good day</h1>
                 <span id="today-full-date" class="today-date-label"></span>
             </div>
 
-            <nav id="navbar-tabs" class="navbar-tabs" aria-label="Primary navigation">
-                <button class="nav-tab is-active" type="button" data-view="tasks" aria-current="page">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            <nav id="navbar-tabs" class="navbar-tabs segmented-control" aria-label="Primary navigation">
+                <button class="nav-tab segmented-btn is-active" type="button" data-view="tasks" aria-current="page">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="9 11 12 14 22 4"></polyline>
                         <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
                     </svg>
                     <span>Tasks</span>
                 </button>
-                <button class="nav-tab" type="button" data-view="planner">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                <button class="nav-tab segmented-btn" type="button" data-view="planner">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
                         <line x1="16" y1="2" x2="16" y2="6"></line>
@@ -53,26 +50,10 @@
                 </button>
             </nav>
 
-            <div class="mobile-header-actions">
-                <label for="mobile-search-toggle" class="mobile-header-icon-btn" title="Search tasks" aria-label="Toggle search">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="11" cy="11" r="8"></circle>
-                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                </label>
-                <label for="mobile-menu-toggle" class="mobile-header-icon-btn" title="Menu" aria-label="Toggle navigation menu">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <line x1="3" y1="6" x2="21" y2="6"></line>
-                        <line x1="3" y1="12" x2="21" y2="12"></line>
-                        <line x1="3" y1="18" x2="21" y2="18"></line>
-                    </svg>
-                </label>
-            </div>
-
             <div class="topbar-controls">
-                <div class="search-box">
-                    <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none"
-                        stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+                <div id="search-box" class="search-box">
+                    <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none"
+                        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
                         aria-hidden="true">
                         <circle cx="11" cy="11" r="8"></circle>
                         <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
@@ -81,38 +62,86 @@
                         aria-label="Search tasks across all dates">
                     <span class="search-kbd-hint" aria-hidden="true">/</span>
                     <button id="search-clear" class="search-clear" type="button" aria-label="Clear search">
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
                             <line x1="6" y1="6" x2="18" y2="18"></line>
                         </svg>
                     </button>
                 </div>
 
-                <button id="sync-open-btn" class="sync-trigger-btn" type="button" title="Account & Cloud Sync"
+                <button id="sync-open-btn" class="header-icon-btn sync-trigger-btn" type="button" title="Account & Cloud Sync"
                     aria-label="Account and Cloud Sync">
                     <span class="sync-status-dot" aria-hidden="true"></span>
                     <span id="sync-trigger-label" class="sr-only">Local</span>
                 </button>
 
-                <button id="settings-btn" class="icon-btn topbar-settings-btn" type="button" title="Settings, Theme &amp; Backup"
-                    aria-label="Open settings, theme, and backup tools">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                        stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <button id="mobile-search-btn" class="header-icon-btn mobile-only-btn" type="button"
+                    aria-expanded="false" aria-controls="search-box" title="Search tasks" aria-label="Toggle search">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </button>
+
+                <button id="mobile-menu-btn" class="header-icon-btn mobile-only-btn" type="button"
+                    aria-haspopup="true" aria-expanded="false" aria-controls="mobile-nav-dropdown" title="Menu"
+                    aria-label="Open navigation menu">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="3" y1="6" x2="21" y2="6"></line>
+                        <line x1="3" y1="12" x2="21" y2="12"></line>
+                        <line x1="3" y1="18" x2="21" y2="18"></line>
+                    </svg>
+                </button>
+
+                <button id="settings-btn" class="header-icon-btn topbar-settings-btn" type="button" title="Settings, Theme &amp; Export"
+                    aria-label="Open settings, theme, and export tools">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <circle cx="12" cy="12" r="3"></circle>
                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                     </svg>
-                    <span class="mobile-menu-btn-label">Settings, Theme &amp; Export</span>
+                </button>
+            </div>
+
+            <div id="mobile-nav-dropdown" class="mobile-nav-dropdown" role="menu" aria-hidden="true" hidden>
+                <div class="segmented-control dropdown-view-switcher" role="group" aria-label="Switch view">
+                    <button class="segmented-btn nav-tab is-active" type="button" data-view="tasks" aria-current="page" role="menuitemradio" aria-checked="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="9 11 12 14 22 4"></polyline>
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                        </svg>
+                        <span>Tasks</span>
+                    </button>
+                    <button class="segmented-btn nav-tab" type="button" data-view="planner" role="menuitemradio" aria-checked="false">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                            <line x1="16" y1="2" x2="16" y2="6"></line>
+                            <line x1="8" y1="2" x2="8" y2="6"></line>
+                            <line x1="3" y1="10" x2="21" y2="10"></line>
+                        </svg>
+                        <span>Planner</span>
+                        <span id="mobile-nav-plans-badge" class="nav-badge" hidden>0</span>
+                    </button>
+                </div>
+                <button id="mobile-menu-settings-btn" class="dropdown-menu-item" type="button" role="menuitem">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                    <span>Settings, Theme &amp; Export</span>
                 </button>
             </div>
         </header>
 
         <!-- Editable Quick Links Row -->
-        <nav id="quick-links-bar" class="quick-links-bar" aria-label="Favorite sites">
+        <nav id="quick-links-bar" class="quick-links-bar surface-card" aria-label="Favorite sites">
             <div id="quick-links-list" class="quick-links-list"></div>
             <div class="quick-links-actions">
-                <button id="quick-links-add-btn" class="btn-ghost btn-ghost-xs" type="button">+ Link</button>
-                <button id="quick-links-edit-btn" class="btn-ghost btn-ghost-xs" type="button" hidden>Edit</button>
+                <button id="quick-links-add-btn" class="btn-secondary-text" type="button">+ Link</button>
+                <button id="quick-links-edit-btn" class="btn-secondary-text" type="button" hidden>Edit</button>
             </div>
             <form id="quick-link-form" class="quick-link-form" hidden>
                 <input id="quick-link-label" class="field-pill quick-link-input" type="text" placeholder="Label (e.g. GitHub)" maxlength="32" required>
@@ -149,7 +178,7 @@
                         <button id="pomo-toggle-btn" class="btn-solid-sm btn-pomo-sm" type="button">Pause</button>
                         <button id="pomo-skip-btn" class="btn-ghost btn-ghost-xs" type="button">Skip</button>
                         <button id="pomo-stop-btn" class="row-action-btn row-action-btn-xs" type="button" aria-label="Stop timer" title="Stop">
-                            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <line x1="18" y1="6" x2="6" y2="18"></line>
                                 <line x1="6" y1="6" x2="18" y2="18"></line>
                             </svg>
@@ -159,13 +188,13 @@
 
                 <div class="day-header">
                     <div class="day-title-group">
-                        <span id="selected-date-subtitle" class="day-eyebrow">Today</span>
+                        <span id="selected-date-subtitle" class="day-eyebrow page-title">Today</span>
                         <h2 id="selected-date-heading" class="day-heading"></h2>
                     </div>
 
                     <button id="move-unfinished-btn" class="move-unfinished-btn" type="button" hidden>
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                            stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <polyline points="15 10 20 15 15 20"></polyline>
                             <path d="M4 4v7a4 4 0 0 0 4 4h12"></path>
                         </svg>
@@ -183,17 +212,17 @@
 
                 <!-- Filter Tabs & New Task Trigger -->
                 <div class="tasks-toolbar">
-                    <div id="filter-group" class="filter-group" role="tablist" aria-label="Filter tasks">
-                        <button class="filter-btn is-active" type="button" role="tab" aria-selected="true"
+                    <div id="filter-group" class="filter-group segmented-control" role="tablist" aria-label="Filter tasks">
+                        <button class="filter-btn segmented-btn is-active" type="button" role="tab" aria-selected="true"
                             data-filter="all">
                             <span>All</span>
                             <span id="count-all" class="filter-count">0</span>
                         </button>
-                        <button class="filter-btn" type="button" role="tab" aria-selected="false" data-filter="active">
+                        <button class="filter-btn segmented-btn" type="button" role="tab" aria-selected="false" data-filter="active">
                             <span>Active</span>
                             <span id="count-active" class="filter-count">0</span>
                         </button>
-                        <button class="filter-btn" type="button" role="tab" aria-selected="false"
+                        <button class="filter-btn segmented-btn" type="button" role="tab" aria-selected="false"
                             data-filter="completed">
                             <span>Completed</span>
                             <span id="count-completed" class="filter-count">0</span>
@@ -202,7 +231,7 @@
 
                     <div class="toolbar-actions">
                         <div class="sort-icon-btn" title="Sort tasks">
-                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
                             </svg>
                             <select id="task-sort-select" class="sort-select" aria-label="Sort tasks">
@@ -212,10 +241,10 @@
                                 <option value="title">Sort: Title</option>
                             </select>
                         </div>
-                        <button id="clear-completed-btn" class="btn-ghost btn-clear-completed" type="button" hidden>Clear completed</button>
+                        <button id="clear-completed-btn" class="btn-secondary-text btn-clear-completed" type="button" hidden>Clear completed</button>
                         <button id="open-composer-btn" class="primary-btn" type="button" title="New task (N)">
-                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                stroke-width="2.3" stroke-linecap="round" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <line x1="12" y1="5" x2="12" y2="19"></line>
                                 <line x1="5" y1="12" x2="19" y2="12"></line>
                             </svg>
@@ -257,11 +286,34 @@
                     <button id="search-filter-reset" class="btn-ghost btn-ghost-xs" type="button">Reset</button>
                 </div>
 
-                <form id="composer-form" class="composer-card" hidden>
+                <div id="composer-backdrop" class="composer-sheet-backdrop" hidden></div>
+                <form id="composer-form" class="composer-card surface-card" hidden>
+                    <div class="composer-sheet-header">
+                        <span class="composer-sheet-title">New Task</span>
+                        <button id="composer-sheet-close" class="row-action-btn" type="button" aria-label="Close">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg>
+                        </button>
+                    </div>
                     <input id="composer-title" class="composer-title-input" type="text"
                         placeholder='Task title — try "Design sprint tomorrow to friday !high"' autocomplete="off"
                         required>
                     <div id="quick-parse-preview" class="quick-parse-preview" aria-live="polite"></div>
+
+                    <div id="composer-mobile-chips" class="composer-mobile-chips" aria-label="Quick priority and date">
+                        <div class="composer-chip-row" role="group" aria-label="Quick priority">
+                            <button type="button" class="composer-chip-btn" data-chip-priority="low">Low</button>
+                            <button type="button" class="composer-chip-btn is-selected" data-chip-priority="medium">Medium</button>
+                            <button type="button" class="composer-chip-btn" data-chip-priority="high">High</button>
+                        </div>
+                        <div class="composer-chip-row" role="group" aria-label="Quick date">
+                            <button type="button" class="composer-chip-btn is-selected" data-chip-date="today">Today</button>
+                            <button type="button" class="composer-chip-btn" data-chip-date="tomorrow">Tomorrow</button>
+                            <button type="button" class="composer-chip-btn" data-chip-date="custom">Pick date</button>
+                        </div>
+                    </div>
 
                     <textarea id="composer-notes" class="composer-notes-input"
                         placeholder="Add optional notes, links, or details..." hidden></textarea>
@@ -311,7 +363,7 @@
 
                         <div class="composer-actions">
                             <button id="cancel-composer-btn" class="btn-ghost" type="button">Cancel</button>
-                            <button class="btn-solid-sm" type="submit">Add Task</button>
+                            <button class="primary-btn btn-composer-submit" type="submit">Add Task</button>
                         </div>
                     </div>
                 </form>
@@ -336,24 +388,24 @@
                 <input id="mobile-cal-toggle" class="mobile-toggle-input" type="checkbox" aria-hidden="true">
                 <label for="mobile-cal-toggle" class="mobile-cal-toggle-btn">
                     <span>Calendar</span>
-                    <svg class="mobile-cal-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <svg class="mobile-cal-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="6 9 12 15 18 9"></polyline>
                     </svg>
                 </label>
-                <aside class="calendar-pane" aria-label="Monthly calendar">
-                    <div class="cal-header">
+                <aside class="calendar-pane surface-card" aria-label="Monthly calendar">
+                    <div class="cal-header card-header">
                         <div class="cal-title-row">
-                            <h2 id="cal-month-label" class="cal-month-label"></h2>
-                            <div id="cal-view-toggle" class="cal-view-toggle" role="group" aria-label="Calendar view">
-                                <button type="button" class="cal-view-btn is-active" data-cal-view="month">Month</button>
-                                <button type="button" class="cal-view-btn" data-cal-view="week">Week</button>
+                            <h2 id="cal-month-label" class="cal-month-label card-title"></h2>
+                            <div id="cal-view-toggle" class="cal-view-toggle segmented-control" role="group" aria-label="Calendar view">
+                                <button type="button" class="cal-view-btn segmented-btn is-active" data-cal-view="month">Month</button>
+                                <button type="button" class="cal-view-btn segmented-btn" data-cal-view="week">Week</button>
                             </div>
                         </div>
                         <div class="cal-nav">
                             <button id="cal-prev-btn" class="cal-arrow-btn" type="button" aria-label="Previous month"
                                 title="Previous month">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <polyline points="15 18 9 12 15 6"></polyline>
                                 </svg>
                             </button>
@@ -361,8 +413,8 @@
                                 title="Jump to Today (T)">Today</button>
                             <button id="cal-next-btn" class="cal-arrow-btn" type="button" aria-label="Next month"
                                 title="Next month">
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                                    stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                    stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <polyline points="9 18 15 12 9 6"></polyline>
                                 </svg>
                             </button>
@@ -403,7 +455,7 @@
                     </div>
                 </aside>
 
-                <section id="stats-card" class="stats-card" aria-label="Weekly productivity stats">
+                <section id="stats-card" class="stats-card surface-card" aria-label="Weekly productivity stats">
                     <div class="stat-cell">
                         <span id="stat-week-done" class="stat-value">0</span>
                         <span class="stat-label">Done this week</span>
@@ -431,19 +483,19 @@
 
         <!-- Planner Studio Page: Multi-Step Plans & Direct Calendar Sync -->
         <section id="planner-view" class="planner-view" aria-label="Project and Roadmap Planner" hidden>
-            <aside class="plans-sidebar">
-                <div class="plans-sidebar-header">
-                    <h2 class="plans-sidebar-title">Big Plans</h2>
+            <aside class="plans-sidebar surface-card">
+                <div class="plans-sidebar-header card-header">
+                    <h2 class="plans-sidebar-title page-title">Big Plans</h2>
                     <div class="plans-sidebar-actions">
-                        <button id="import-plan-btn" class="btn-ghost btn-ghost-xs" type="button">Import</button>
-                        <button id="new-plan-btn" class="btn-solid-sm" type="button">+ New Plan</button>
+                        <button id="import-plan-btn" class="btn-secondary-text" type="button">Import</button>
+                        <button id="new-plan-btn" class="primary-btn" type="button">+ New Plan</button>
                     </div>
                 </div>
                 <div id="plans-list" class="plans-list"></div>
                 <details class="templates-disclosure">
                     <summary class="templates-disclosure-summary">
-                        <span>Templates</span>
-                        <svg class="disclosure-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <span id="templates-summary-label">Templates</span>
+                        <svg class="disclosure-chevron" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <polyline points="6 9 12 15 18 9"></polyline>
                         </svg>
                     </summary>
@@ -478,7 +530,7 @@
             <div class="modal-header">
                 <h2 id="shortcuts-modal-title" class="modal-title">Keyboard Shortcuts</h2>
                 <button id="shortcuts-close-btn" class="row-action-btn" type="button" aria-label="Close shortcuts">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
@@ -502,7 +554,7 @@
             <div class="modal-header">
                 <h2 id="settings-modal-title" class="modal-title">Settings</h2>
                 <button id="settings-close-btn" class="row-action-btn" type="button" aria-label="Close settings">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
@@ -558,7 +610,7 @@
                 <span class="settings-tools-title">Appearance &amp; Backup</span>
                 <div class="settings-tools-grid">
                     <button id="theme-toggle" class="btn-ghost settings-tool-btn" type="button" title="Toggle light/dark theme" aria-label="Toggle theme">
-                        <svg id="theme-icon-sun" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+                        <svg id="theme-icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
                             <circle cx="12" cy="12" r="5"></circle>
                             <line x1="12" y1="1" x2="12" y2="3"></line>
                             <line x1="12" y1="21" x2="12" y2="23"></line>
@@ -569,21 +621,21 @@
                             <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
                             <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
                         </svg>
-                        <svg id="theme-icon-moon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg id="theme-icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
                         </svg>
                         <span>Theme</span>
                     </button>
 
                     <button id="save-tab-btn" class="btn-ghost settings-tool-btn" type="button" title="Save current browser tab to Today" aria-label="Save current browser tab to Today" hidden>
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
                         </svg>
                         <span>Save Tab</span>
                     </button>
 
                     <button id="export-btn" class="btn-ghost settings-tool-btn" type="button" title="Export backup as JSON" aria-label="Export tasks as JSON">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                             <polyline points="7 10 12 15 17 10"></polyline>
                             <line x1="12" y1="15" x2="12" y2="3"></line>
@@ -592,7 +644,7 @@
                     </button>
 
                     <button id="export-md-btn" class="btn-ghost settings-tool-btn" type="button" title="Export tasks as Markdown" aria-label="Export tasks as Markdown">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
                             <polyline points="14 2 14 8 20 8"></polyline>
                             <line x1="8" y1="13" x2="16" y2="13"></line>
@@ -602,7 +654,7 @@
                     </button>
 
                     <button id="import-btn" class="btn-ghost settings-tool-btn" type="button" title="Import backup from JSON" aria-label="Import tasks from JSON">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                             <polyline points="17 8 12 3 7 8"></polyline>
                             <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -623,7 +675,7 @@
                 <div class="sync-modal-head-right">
                     <span id="sync-badge" class="sync-badge">Local</span>
                     <button id="sync-close-btn" class="row-action-btn" type="button" aria-label="Close sync">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <line x1="18" y1="6" x2="6" y2="18"></line>
                             <line x1="6" y1="6" x2="18" y2="18"></line>
                         </svg>
@@ -661,7 +713,7 @@
             <div class="modal-header">
                 <h2 id="copy-date-title" class="modal-title">Copy Task to Date</h2>
                 <button id="copy-date-close-btn" class="row-action-btn" type="button" aria-label="Close">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>
@@ -683,7 +735,7 @@
             <div class="modal-header">
                 <h2 id="import-plan-title" class="modal-title">Import Planner</h2>
                 <button id="import-plan-close-btn" class="row-action-btn" type="button" aria-label="Close">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
                         <line x1="6" y1="6" x2="18" y2="18"></line>
                     </svg>

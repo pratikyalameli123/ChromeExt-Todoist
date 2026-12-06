@@ -50,6 +50,13 @@ const dom = {
     todayFullDate: document.getElementById("today-full-date"),
     navbarTabs: document.getElementById("navbar-tabs"),
     navPlansBadge: document.getElementById("nav-plans-badge"),
+    mobileSearchBtn: document.getElementById("mobile-search-btn"),
+    searchBox: document.getElementById("search-box"),
+    mobileMenuBtn: document.getElementById("mobile-menu-btn"),
+    mobileNavDropdown: document.getElementById("mobile-nav-dropdown"),
+    mobileNavPlansBadge: document.getElementById("mobile-nav-plans-badge"),
+    mobileMenuSettingsBtn: document.getElementById("mobile-menu-settings-btn"),
+    templatesSummaryLabel: document.getElementById("templates-summary-label"),
     tasksView: document.getElementById("tasks-view"),
     plannerView: document.getElementById("planner-view"),
     newPlanBtn: document.getElementById("new-plan-btn"),
@@ -245,10 +252,93 @@ let settingsMod = null;
 let settingsModPromise = null;
 
 function updateNavBadge() {
-    if (!dom.navPlansBadge) return;
     const count = Array.isArray(state.plans) ? state.plans.length : 0;
-    dom.navPlansBadge.textContent = String(count);
-    dom.navPlansBadge.hidden = count === 0;
+    for (const badge of [dom.navPlansBadge, dom.mobileNavPlansBadge]) {
+        if (!badge) continue;
+        badge.textContent = String(count);
+        badge.hidden = count === 0;
+    }
+}
+
+let mobileMenuCloseTimer = null;
+
+function prefersReducedMotion() {
+    return typeof window !== "undefined"
+        && typeof window.matchMedia === "function"
+        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function isMobileMenuOpen() {
+    return Boolean(
+        dom.mobileNavDropdown
+        && !dom.mobileNavDropdown.hidden
+        && dom.mobileNavDropdown.getAttribute("aria-hidden") !== "true"
+    );
+}
+
+function openMobileMenu() {
+    if (!dom.mobileNavDropdown || !dom.mobileMenuBtn) return;
+    clearTimeout(mobileMenuCloseTimer);
+    mobileMenuCloseTimer = null;
+    dom.mobileNavDropdown.hidden = false;
+    dom.mobileNavDropdown.setAttribute("aria-hidden", "false");
+    dom.mobileMenuBtn.setAttribute("aria-expanded", "true");
+    if (!prefersReducedMotion()) {
+        void dom.mobileNavDropdown.offsetWidth;
+    }
+    dom.mobileNavDropdown.classList.add("is-open");
+}
+
+function closeMobileMenu(options = {}) {
+    const returnFocus = Boolean(options && options.returnFocus);
+    if (!dom.mobileNavDropdown || !dom.mobileMenuBtn) return;
+    const wasOpen = !dom.mobileNavDropdown.hidden;
+    dom.mobileNavDropdown.classList.remove("is-open");
+    dom.mobileNavDropdown.setAttribute("aria-hidden", "true");
+    dom.mobileMenuBtn.setAttribute("aria-expanded", "false");
+    if (returnFocus && wasOpen) {
+        dom.mobileMenuBtn.focus();
+    }
+    if (!wasOpen) {
+        dom.mobileNavDropdown.hidden = true;
+        return;
+    }
+    if (prefersReducedMotion()) {
+        dom.mobileNavDropdown.hidden = true;
+        return;
+    }
+    clearTimeout(mobileMenuCloseTimer);
+    mobileMenuCloseTimer = setTimeout(() => {
+        if (dom.mobileNavDropdown.getAttribute("aria-hidden") === "true") {
+            dom.mobileNavDropdown.hidden = true;
+        }
+        mobileMenuCloseTimer = null;
+    }, 150);
+}
+
+function renderPlannerSkeleton() {
+    if (dom.plansList) {
+        dom.plansList.innerHTML = `
+          <div class="skeleton-card is-skeleton" aria-hidden="true">
+            <span class="skeleton-line skeleton-line-lg"></span>
+            <span class="skeleton-line skeleton-line-sm"></span>
+          </div>
+          <div class="skeleton-card is-skeleton" aria-hidden="true">
+            <span class="skeleton-line skeleton-line-md"></span>
+            <span class="skeleton-line skeleton-line-sm"></span>
+          </div>
+        `;
+    }
+    if (dom.planEditorContainer) {
+        dom.planEditorContainer.innerHTML = `
+          <div class="plan-editor surface-card is-skeleton" aria-busy="true" aria-label="Loading planner">
+            <div class="skeleton-block skeleton-line-lg"></div>
+            <div class="skeleton-block skeleton-line-md"></div>
+            <div class="skeleton-block skeleton-row"></div>
+            <div class="skeleton-block skeleton-row"></div>
+          </div>
+        `;
+    }
 }
 
 function ensurePlannerMod() {
@@ -959,8 +1049,20 @@ async function switchView(viewName) {
         if (active) tab.setAttribute("aria-current", "page");
         else tab.removeAttribute("aria-current");
     }
+    if (dom.mobileNavDropdown) {
+        for (const tab of dom.mobileNavDropdown.querySelectorAll(".nav-tab")) {
+            const active = tab.dataset.view === state.activeView;
+            tab.classList.toggle("is-active", active);
+            tab.setAttribute("aria-checked", active ? "true" : "false");
+            if (active) tab.setAttribute("aria-current", "page");
+            else tab.removeAttribute("aria-current");
+        }
+    }
 
     if (isPlanner) {
+        if (!plannerMod) {
+            renderPlannerSkeleton();
+        }
         const mod = await ensurePlannerMod();
         if (state.activeView !== "planner") return;
         mod.renderPlanner();
@@ -1180,6 +1282,48 @@ function bindEvents() {
         switchView(tab.dataset.view);
     });
 
+    if (dom.mobileSearchBtn && dom.searchBox) {
+        dom.mobileSearchBtn.addEventListener("click", () => {
+            const nextOpen = !dom.searchBox.classList.contains("is-open");
+            dom.searchBox.classList.toggle("is-open", nextOpen);
+            dom.mobileSearchBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+            if (nextOpen && dom.searchInput) {
+                dom.searchInput.focus();
+            }
+        });
+    }
+
+    if (dom.mobileMenuBtn && dom.mobileNavDropdown) {
+        dom.mobileMenuBtn.addEventListener("click", (e) => {
+            e.stopPropagation();
+            if (isMobileMenuOpen()) {
+                closeMobileMenu({ returnFocus: true });
+            } else {
+                openMobileMenu();
+            }
+        });
+
+        dom.mobileNavDropdown.addEventListener("click", (e) => {
+            const tab = e.target.closest(".nav-tab");
+            if (tab && tab.dataset.view) {
+                closeMobileMenu({ returnFocus: false });
+                switchView(tab.dataset.view);
+                return;
+            }
+            if (e.target.closest("#mobile-menu-settings-btn")) {
+                closeMobileMenu({ returnFocus: false });
+                openSettingsModal();
+            }
+        });
+
+        document.addEventListener("click", (e) => {
+            if (!isMobileMenuOpen()) return;
+            if (!dom.mobileNavDropdown.contains(e.target) && !dom.mobileMenuBtn.contains(e.target)) {
+                closeMobileMenu({ returnFocus: false });
+            }
+        });
+    }
+
     tasksMod.bindTaskEvents();
     calendarMod.bindCalendarEvents();
 
@@ -1380,6 +1524,10 @@ function bindEvents() {
                 target.isContentEditable);
 
         if (e.key === "Escape") {
+            if (isMobileMenuOpen()) {
+                closeMobileMenu({ returnFocus: true });
+                return;
+            }
             if (plannerMod && typeof plannerMod.isImportModalOpen === "function" && plannerMod.isImportModalOpen()) {
                 plannerMod.closeImportModal();
                 return;
