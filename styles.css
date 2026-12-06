@@ -478,16 +478,6 @@ textarea:focus-visible {
     color: var(--text);
 }
 
-.utility-group {
-    display: inline-flex;
-    align-items: center;
-    background-color: var(--surface);
-    border-radius: var(--radius-md);
-    box-shadow: 0 0 0 1px var(--border);
-    padding: 2px;
-    gap: 2px;
-}
-
 .icon-btn {
     width: 36px;
     height: 36px;
@@ -2644,7 +2634,6 @@ textarea:focus-visible {
     }
 
     .composer-meta-row,
-    .composer-footer,
     .plan-header-actions,
     .bulk-add-controls,
     .plan-sync-footer,
@@ -2948,10 +2937,6 @@ textarea:focus-visible {
     .onboarding-hint:not([hidden]),
     .search-filters-bar:not([hidden]) {
         animation: surfaceDropIn var(--ease-med) both;
-    }
-
-    .subtasks-box {
-        animation: surfaceDropIn var(--ease) both;
     }
 
     /* 11. Snooze & autocomplete popovers */
@@ -3708,17 +3693,6 @@ textarea:focus-visible {
     display: flex;
     flex-direction: column;
     gap: 10px;
-}
-
-.sync-section-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.sync-section-title {
-    font-weight: 600;
 }
 
 .sync-badge {

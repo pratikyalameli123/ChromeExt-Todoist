@@ -3,17 +3,20 @@
    Lightweight PWA Service Worker (Web App Only — Never Registered in Extension)
    ========================================================================== */
 
-const CACHE_NAME = "minimalist-todo-pwa-v12";
+const CACHE_NAME = "minimalist-todo-pwa-v13";
 const STATIC_ASSETS = [
     "./",
     "./index.html",
-    "./styles.css?v=12",
+    "./styles.css?v=13",
+    "./keys.js",
     "./theme.js",
     "./main.js",
     "./tasks.js",
     "./calendar.js",
     "./planner.js",
     "./planner-import.js",
+    "./cmd-palette.js",
+    "./settings-modal.js",
     "./storage.js",
     "./sync.js",
     "./dates.js",
@@ -46,21 +49,54 @@ self.addEventListener("activate", (event) => {
     );
 });
 
+function isCacheFirstAsset(url) {
+    if (url.origin !== self.location.origin) return false;
+    const p = url.pathname;
+    if (url.search && (p.endsWith(".css") || p.endsWith(".js"))) return true;
+    return (
+        p.includes("/fonts/")
+        || p.includes("/icons/")
+        || p.endsWith(".woff2")
+        || p.endsWith(".png")
+        || p.endsWith("app.webmanifest")
+    );
+}
+
 self.addEventListener("fetch", (event) => {
     const req = event.request;
     if (req.method !== "GET") return;
     const url = new URL(req.url);
     if (url.origin !== self.location.origin) return;
+    if (url.hostname.endsWith(".supabase.co")) return;
+
+    if (isCacheFirstAsset(url)) {
+        event.respondWith(
+            caches.match(req).then((cached) => {
+                if (cached) return cached;
+                return fetch(req).then((networkResp) => {
+                    if (networkResp && networkResp.ok) {
+                        const copy = networkResp.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+                    }
+                    return networkResp;
+                });
+            })
+        );
+        return;
+    }
 
     event.respondWith(
-        fetch(req, { cache: "no-cache" })
-            .then((networkResp) => {
-                if (networkResp && networkResp.ok) {
-                    const copy = networkResp.clone();
-                    caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-                }
-                return networkResp;
-            })
-            .catch(() => caches.match(req))
+        caches.match(req).then((cached) => {
+            const fetchPromise = fetch(req)
+                .then((networkResp) => {
+                    if (networkResp && networkResp.ok) {
+                        const copy = networkResp.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+                    }
+                    return networkResp;
+                })
+                .catch(() => cached);
+            return cached || fetchPromise;
+        })
     );
 });

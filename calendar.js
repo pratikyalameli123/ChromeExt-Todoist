@@ -3,12 +3,30 @@
    Monthly Calendar Rendering & Day Status Indicators
    ========================================================================== */
 
-import { MONTH_NAMES, pad2, fromDateKey, addDays, getTodayKey, formatFullDate, formatShortDate } from "./dates.js";
+import { MONTH_NAMES, pad2, fromDateKey, addDays, getTodayKey, formatFullDate, formatShortDate, escapeHtml } from "./dates.js";
 
 const DAY_NAMES = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 export function createCalendarModule(ctx) {
     const { state, dom } = ctx;
+    let lastCalRenderSig = null;
+
+    function syncSelectedDateHighlight() {
+        if (!dom.calGrid) return;
+        for (const el of dom.calGrid.querySelectorAll(".cal-day.is-selected")) {
+            if (el.dataset.date !== state.selectedDate) {
+                el.classList.remove("is-selected");
+                el.removeAttribute("aria-selected");
+            }
+        }
+        for (const el of dom.calGrid.querySelectorAll(".cal-day")) {
+            if (el.dataset.date === state.selectedDate) {
+                el.classList.add("is-selected");
+                el.setAttribute("aria-selected", "true");
+                break;
+            }
+        }
+    }
 
     function getWeekStart() {
         return state.data.settings && state.data.settings.weekStart === 1 ? 1 : 0;
@@ -31,7 +49,7 @@ export function createCalendarModule(ctx) {
         const weekStart = getWeekStart();
         const spans = [];
         for (let i = 0; i < 7; i++) {
-            spans.push(`<span>${DAY_NAMES[(weekStart + i) % 7]}</span>`);
+            spans.push(`<span>${escapeHtml(DAY_NAMES[(weekStart + i) % 7])}</span>`);
         }
         dom.calWeekdays.innerHTML = spans.join("");
     }
@@ -68,12 +86,22 @@ export function createCalendarModule(ctx) {
                 openTasks += summary.count - summary.doneCount;
             }
         } else {
-            const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
-            const ymPrefix = `${state.viewYear}-${pad2(state.viewMonth + 1)}-`;
-            for (let day = 1; day <= daysInMonth; day++) {
-                const summary = ctx.getDaySummary(`${ymPrefix}${pad2(day)}`, todayKey);
-                doneTasks += summary.doneCount;
-                openTasks += summary.count - summary.doneCount;
+            const monthMap = typeof ctx.getMonthSummaryMap === "function"
+                ? ctx.getMonthSummaryMap(state.viewYear, state.viewMonth, todayKey)
+                : null;
+            if (monthMap) {
+                for (const summary of monthMap.values()) {
+                    doneTasks += summary.doneCount;
+                    openTasks += summary.count - summary.doneCount;
+                }
+            } else {
+                const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();
+                const ymPrefix = `${state.viewYear}-${pad2(state.viewMonth + 1)}-`;
+                for (let day = 1; day <= daysInMonth; day++) {
+                    const summary = ctx.getDaySummary(`${ymPrefix}${pad2(day)}`, todayKey);
+                    doneTasks += summary.doneCount;
+                    openTasks += summary.count - summary.doneCount;
+                }
             }
         }
         dom.calMonthSummary.textContent = `${openTasks} open · ${doneTasks} done`;
@@ -144,8 +172,18 @@ export function createCalendarModule(ctx) {
         return btn;
     }
 
-    function renderCalendar() {
+    function renderCalendar(options = null) {
         const todayKey = getTodayKey();
+        const weekStart = getWeekStart();
+        const rev = typeof ctx.getTasksRevision === "function" ? ctx.getTasksRevision() : -1;
+        const weekAnchor = state.calView === "week" ? state.selectedDate : "";
+        const calSig = `${state.calView}|${state.viewYear}|${state.viewMonth}|${weekAnchor}|${weekStart}|${todayKey}|${rev}`;
+        if ((!options || !options.force) && calSig === lastCalRenderSig) {
+            syncSelectedDateHighlight();
+            return;
+        }
+        lastCalRenderSig = calSig;
+
         renderWeekdaysHeader();
         if (dom.calViewToggle) {
             for (const btn of dom.calViewToggle.querySelectorAll(".cal-view-btn")) {
@@ -163,7 +201,7 @@ export function createCalendarModule(ctx) {
             const label = firstDt.getMonth() === lastDt.getMonth()
                 ? `${MONTH_NAMES[firstDt.getMonth()]} ${firstDt.getDate()}–${lastDt.getDate()}`
                 : `${formatShortDate(weekKeys[0])} – ${formatShortDate(weekKeys[6])}`;
-            dom.calMonthLabel.innerHTML = `<span>${label}</span><span class="cal-year-num">${lastDt.getFullYear()}</span>`;
+            dom.calMonthLabel.innerHTML = `<span>${escapeHtml(label)}</span><span class="cal-year-num">${escapeHtml(String(lastDt.getFullYear()))}</span>`;
             updateCalendarMonthSummary();
 
             for (const dateKey of weekKeys) {
@@ -175,10 +213,9 @@ export function createCalendarModule(ctx) {
             return;
         }
 
-        dom.calMonthLabel.innerHTML = `<span>${MONTH_NAMES[state.viewMonth]}</span><span class="cal-year-num">${state.viewYear}</span>`;
+        dom.calMonthLabel.innerHTML = `<span>${escapeHtml(MONTH_NAMES[state.viewMonth])}</span><span class="cal-year-num">${escapeHtml(String(state.viewYear))}</span>`;
         updateCalendarMonthSummary();
 
-        const weekStart = getWeekStart();
         const firstOfMonth = new Date(state.viewYear, state.viewMonth, 1, 12, 0, 0);
         const startWeekday = (firstOfMonth.getDay() - weekStart + 7) % 7;
         const daysInMonth = new Date(state.viewYear, state.viewMonth + 1, 0).getDate();

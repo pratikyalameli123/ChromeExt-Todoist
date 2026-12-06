@@ -185,7 +185,10 @@ export function createTasksModule(ctx) {
     let cachedTasksRef = null;
     let cachedRevision = -1;
     let cachedRepeating = [];
+    const monthSummaryCache = new Map();
     let lastTagBarSig = null;
+    let lastSearchFilterSig = null;
+    let cachedSearchMatches = null;
     const enteringTaskIds = new Set();
 
     function prefersReducedMotion() {
@@ -206,7 +209,10 @@ export function createTasksModule(ctx) {
 
     function invalidateTaskCache() {
         tasksRevision += 1;
+        monthSummaryCache.clear();
         lastTagBarSig = null;
+        lastSearchFilterSig = null;
+        cachedSearchMatches = null;
     }
 
     function getRepeatingIndex() {
@@ -302,39 +308,76 @@ export function createTasksModule(ctx) {
         return regular;
     }
 
-    function getDaySummary(dateKey, todayKey) {
-        const stored = getStoredTasksForDate(dateKey);
-        let count = 0;
-        let doneCount = 0;
-
-        for (const t of stored) {
-            if (isRepeatingTask(t)) continue;
-            count++;
-            if (t.done) doneCount++;
+    function getMonthSummaryMap(year, monthIdx, todayKey) {
+        const cacheKey = `${year}-${monthIdx}|${todayKey}`;
+        const cached = monthSummaryCache.get(cacheKey);
+        if (cached && cached.rev === tasksRevision) {
+            return cached.map;
         }
 
+        const map = new Map();
+        const daysInMonth = new Date(year, monthIdx + 1, 0).getDate();
+        const ymPrefix = `${year}-${pad2(monthIdx + 1)}-`;
         const repeating = getRepeatingIndex();
+
+        const dayMeta = [];
+        for (let day = 1; day <= daysInMonth; day++) {
+            const dateKey = `${ymPrefix}${pad2(day)}`;
+            const stored = getStoredTasksForDate(dateKey);
+            let count = 0;
+            let doneCount = 0;
+            for (const t of stored) {
+                if (isRepeatingTask(t)) continue;
+                count++;
+                if (t.done) doneCount++;
+            }
+            const dow = repeating.length > 0 ? new Date(year, monthIdx, day, 12, 0, 0, 0).getDay() : 0;
+            dayMeta.push({ day, dateKey, dow, count, doneCount });
+        }
+
         if (repeating.length > 0) {
-            const year = Number(dateKey.slice(0, 4));
-            const monthIdx = Number(dateKey.slice(5, 7)) - 1;
-            const dayNum = Number(dateKey.slice(8, 10));
-            const dow = new Date(year, monthIdx, dayNum, 12, 0, 0, 0).getDay();
             for (const entry of repeating) {
-                if (matchesRepeatEntryFast(entry, dateKey, dow, year, monthIdx, dayNum)) {
-                    count++;
-                    if (entry.task.completedDates && entry.task.completedDates[dateKey]) {
-                        doneCount++;
+                for (let i = 0; i < dayMeta.length; i++) {
+                    const meta = dayMeta[i];
+                    if (matchesRepeatEntryFast(entry, meta.dateKey, meta.dow, year, monthIdx, meta.day)) {
+                        meta.count++;
+                        if (entry.task.completedDates && entry.task.completedDates[meta.dateKey]) {
+                            meta.doneCount++;
+                        }
                     }
                 }
             }
         }
 
-        return {
-            count,
-            doneCount,
-            hasOverdue: count > 0 && dateKey < todayKey && doneCount < count,
-            allDone: count > 0 && doneCount === count
-        };
+        for (let i = 0; i < dayMeta.length; i++) {
+            const meta = dayMeta[i];
+            if (meta.count > 0) {
+                map.set(meta.dateKey, {
+                    count: meta.count,
+                    doneCount: meta.doneCount,
+                    hasOverdue: meta.dateKey < todayKey && meta.doneCount < meta.count,
+                    allDone: meta.doneCount === meta.count
+                });
+            }
+        }
+
+        monthSummaryCache.set(cacheKey, { rev: tasksRevision, map });
+        return map;
+    }
+
+    const EMPTY_DAY_SUMMARY = Object.freeze({
+        count: 0,
+        doneCount: 0,
+        hasOverdue: false,
+        allDone: false
+    });
+
+    function getDaySummary(dateKey, todayKey) {
+        if (!DATE_KEY_RE.test(dateKey)) return EMPTY_DAY_SUMMARY;
+        const year = Number(dateKey.slice(0, 4));
+        const monthIdx = Number(dateKey.slice(5, 7)) - 1;
+        const map = getMonthSummaryMap(year, monthIdx, todayKey);
+        return map.get(dateKey) || EMPTY_DAY_SUMMARY;
     }
 
     function findTaskSource(taskId, dateKey) {
@@ -860,7 +903,7 @@ export function createTasksModule(ctx) {
         const badges = [];
         if (showDateBadge) {
             badges.push(
-                `<button type="button" class="meta-badge meta-badge-link" data-action="jump-date" title="Go to date">${formatShortDate(dateKey)}</button>`
+                `<button type="button" class="meta-badge meta-badge-link" data-action="jump-date" title="Go to date">${escapeHtml(formatShortDate(dateKey))}</button>`
             );
         }
         if (task.time) {
@@ -877,7 +920,7 @@ export function createTasksModule(ctx) {
         }
         if (task.fromDate && task.toDate && task.fromDate !== task.toDate) {
             badges.push(
-                `<span class="meta-badge" title="Scheduled date range">${formatShortDate(task.fromDate)} &rarr; ${formatShortDate(task.toDate)}</span>`
+                `<span class="meta-badge" title="Scheduled date range">${escapeHtml(formatShortDate(task.fromDate))} &rarr; ${escapeHtml(formatShortDate(task.toDate))}</span>`
             );
         }
         if (Array.isArray(task.tags)) {
@@ -890,7 +933,7 @@ export function createTasksModule(ctx) {
         }
         if (task.pomoCount > 0) {
             badges.push(
-                `<span class="meta-badge meta-badge-pomo" title="Completed focus sessions">${task.pomoCount}&times; focus</span>`
+                `<span class="meta-badge meta-badge-pomo" title="Completed focus sessions">${escapeHtml(String(task.pomoCount))}&times; focus</span>`
             );
         }
 
@@ -899,7 +942,7 @@ export function createTasksModule(ctx) {
         if (subtasks.length > 0) {
             const doneSubCount = subtasks.filter((s) => s.done).length;
             badges.push(
-                `<button type="button" class="meta-badge" data-action="toggle-subtasks" title="Checklist progress">${doneSubCount}/${subtasks.length}</button>`
+                `<button type="button" class="meta-badge" data-action="toggle-subtasks" title="Checklist progress">${escapeHtml(String(doneSubCount))}/${escapeHtml(String(subtasks.length))}</button>`
             );
         }
 
@@ -1143,6 +1186,36 @@ export function createTasksModule(ctx) {
         if (dom.searchFilterTo) dom.searchFilterTo.value = state.searchFilters.to || "";
     }
 
+    function findRenderedTaskRow(taskId, dateKey) {
+        if (!dom.taskList) return null;
+        for (const child of dom.taskList.children) {
+            if (!child.classList || !child.classList.contains("task-item")) continue;
+            if (child.dataset.id === taskId && (!dateKey || child.dataset.date === dateKey)) {
+                return child;
+            }
+        }
+        return null;
+    }
+
+    function replaceTaskRow(taskId, dateKey, showDateBadge = false) {
+        const existing = findRenderedTaskRow(taskId, dateKey);
+        if (!existing) return null;
+        const loc = findTaskSource(taskId, dateKey);
+        if (!loc) return null;
+        const baseTask = loc.task;
+        const displayTask = isRepeatingTask(baseTask)
+            ? {
+                ...baseTask,
+                done: Boolean(baseTask.completedDates && baseTask.completedDates[dateKey]),
+                _originDate: loc.originDate,
+                _isRepeatOccurrence: loc.originDate !== dateKey
+            }
+            : baseTask;
+        const nextRow = buildTaskItemElement(displayTask, dateKey, showDateBadge);
+        existing.replaceWith(nextRow);
+        return nextRow;
+    }
+
     function renderTaskList() {
         updateHeaderAndProgress();
         renderTagFilterBar();
@@ -1154,23 +1227,32 @@ export function createTasksModule(ctx) {
         let renderedCount = 0;
 
         if (isSearching) {
-            const matchingAll = [];
-            const seenRepeatIds = new Set();
-            for (const dateKey of getAllDateKeys()) {
-                const list = getStoredTasksForDate(dateKey);
-                for (const task of list) {
-                    if (isRepeatingTask(task)) {
-                        if (seenRepeatIds.has(task.id)) continue;
-                        seenRepeatIds.add(task.id);
-                    }
-                    const effectiveDate = isRepeatingTask(task) ? (task.fromDate || dateKey) : dateKey;
-                    const displayTask = isRepeatingTask(task)
-                        ? { ...task, done: Boolean(task.completedDates && task.completedDates[state.selectedDate]) }
-                        : task;
-                    if (matchesSearchFilters(displayTask, effectiveDate, query, state.searchFilters)) {
-                        matchingAll.push({ task: displayTask, dateKey: effectiveDate });
+            const sf = state.searchFilters || {};
+            const searchSig = `${tasksRevision}|${state.selectedDate}|${query}|${sf.tag || ""}|${sf.priority || ""}|${sf.from || ""}|${sf.to || ""}`;
+            let matchingAll;
+            if (searchSig === lastSearchFilterSig && cachedSearchMatches) {
+                matchingAll = cachedSearchMatches;
+            } else {
+                matchingAll = [];
+                const seenRepeatIds = new Set();
+                for (const dateKey of getAllDateKeys()) {
+                    const list = getStoredTasksForDate(dateKey);
+                    for (const task of list) {
+                        if (isRepeatingTask(task)) {
+                            if (seenRepeatIds.has(task.id)) continue;
+                            seenRepeatIds.add(task.id);
+                        }
+                        const effectiveDate = isRepeatingTask(task) ? (task.fromDate || dateKey) : dateKey;
+                        const displayTask = isRepeatingTask(task)
+                            ? { ...task, done: Boolean(task.completedDates && task.completedDates[state.selectedDate]) }
+                            : task;
+                        if (matchesSearchFilters(displayTask, effectiveDate, query, state.searchFilters)) {
+                            matchingAll.push({ task: displayTask, dateKey: effectiveDate });
+                        }
                     }
                 }
+                lastSearchFilterSig = searchSig;
+                cachedSearchMatches = matchingAll;
             }
 
             updateFilterCounts(matchingAll.map((entry) => entry.task));
@@ -1193,7 +1275,7 @@ export function createTasksModule(ctx) {
                 const totalPinnedOnDay = list.filter((t) => t.focused).length;
                 const focusHeader = document.createElement("li");
                 focusHeader.className = "focus-section-header";
-                focusHeader.innerHTML = `<span>Top 3 Focus</span><span>${totalPinnedOnDay}/3 pinned</span>`;
+                focusHeader.innerHTML = `<span>Top 3 Focus</span><span>${escapeHtml(String(totalPinnedOnDay))}/3 pinned</span>`;
                 frag.appendChild(focusHeader);
 
                 for (const task of pinnedTasks) {
@@ -1569,8 +1651,11 @@ export function createTasksModule(ctx) {
                 } else {
                     state.expandedSubtasks.add(taskId);
                 }
-                renderTaskList();
-                const input = dom.taskList.querySelector(`.subtask-add-input[data-task-id="${taskId}"]`);
+                const isSearching = Boolean(state.searchQuery.trim());
+                const replaced = replaceTaskRow(taskId, dateKey, isSearching);
+                if (!replaced) renderTaskList();
+                const targetRow = replaced || findRenderedTaskRow(taskId, dateKey);
+                const input = targetRow ? targetRow.querySelector(".subtask-add-input") : null;
                 if (input) input.focus();
                 return;
             }
@@ -1582,7 +1667,9 @@ export function createTasksModule(ctx) {
                 if (!sub) return;
                 sub.done = !sub.done;
                 ctx.scheduleSave();
-                renderTaskList();
+                if (!replaceTaskRow(taskId, dateKey, Boolean(state.searchQuery.trim()))) {
+                    renderTaskList();
+                }
                 return;
             }
 
@@ -1591,7 +1678,9 @@ export function createTasksModule(ctx) {
                 if (!subRow || !Array.isArray(sourceTask.subtasks)) return;
                 sourceTask.subtasks = sourceTask.subtasks.filter((s) => s.id !== subRow.dataset.subtaskId);
                 ctx.scheduleSave();
-                renderTaskList();
+                if (!replaceTaskRow(taskId, dateKey, Boolean(state.searchQuery.trim()))) {
+                    renderTaskList();
+                }
                 return;
             }
 
@@ -1638,10 +1727,17 @@ export function createTasksModule(ctx) {
             }
 
             if (action === "edit") {
+                const prevEditId = state.editingTaskId;
+                const prevEditDate = state.editingTaskDate;
                 state.editingTaskId = taskId;
                 state.editingTaskDate = dateKey;
-                renderTaskList();
-                const titleInput = dom.taskList.querySelector(".edit-title-input");
+                const isSearching = Boolean(state.searchQuery.trim());
+                if (prevEditId && (prevEditId !== taskId || prevEditDate !== dateKey)) {
+                    replaceTaskRow(prevEditId, prevEditDate, isSearching);
+                }
+                const replaced = replaceTaskRow(taskId, dateKey, isSearching);
+                if (!replaced) renderTaskList();
+                const titleInput = (replaced || dom.taskList).querySelector(".edit-title-input");
                 if (titleInput) {
                     titleInput.focus();
                     titleInput.setSelectionRange(titleInput.value.length, titleInput.value.length);
@@ -1650,9 +1746,13 @@ export function createTasksModule(ctx) {
             }
 
             if (action === "cancel-edit") {
+                const prevId = state.editingTaskId || taskId;
+                const prevDate = state.editingTaskDate || dateKey;
                 state.editingTaskId = null;
                 state.editingTaskDate = null;
-                renderTaskList();
+                if (!replaceTaskRow(prevId, prevDate, Boolean(state.searchQuery.trim()))) {
+                    renderTaskList();
+                }
                 return;
             }
 
@@ -1790,9 +1890,12 @@ export function createTasksModule(ctx) {
             });
             state.expandedSubtasks.add(taskId);
             ctx.scheduleSave();
-            renderTaskList();
+            const isSearching = Boolean(state.searchQuery.trim());
+            const replaced = replaceTaskRow(taskId, dateKey, isSearching);
+            if (!replaced) renderTaskList();
 
-            const nextInput = dom.taskList.querySelector(`.subtask-add-input[data-task-id="${taskId}"]`);
+            const targetRow = replaced || findRenderedTaskRow(taskId, dateKey);
+            const nextInput = targetRow ? targetRow.querySelector(".subtask-add-input") : null;
             if (nextInput) nextInput.focus();
         });
 
@@ -1901,7 +2004,23 @@ export function createTasksModule(ctx) {
             state.editingTaskId = null;
             state.editingTaskDate = null;
             ctx.scheduleSave();
-            renderTaskList();
+
+            const isSearching = Boolean(state.searchQuery.trim());
+            const sortBy = (state.data.settings && state.data.settings.sortBy) || "time";
+            const sameOrderKeys =
+                !isSearching
+                && !originalTask.rangeGroupId
+                && desiredDates.length === 1
+                && newFrom === originDate
+                && newFrom === state.selectedDate
+                && sortBy === "time"
+                && newTime === (originalTask.time || "");
+            if (sameOrderKeys && replaceTaskRow(originalTask.id, originDate, false)) {
+                renderTagFilterBar();
+                updateHeaderAndProgress();
+            } else {
+                renderTaskList();
+            }
             for (const dKey of affectedDates) {
                 ctx.updateCalendarDayIndicator(dKey);
             }
@@ -2143,13 +2262,19 @@ export function createTasksModule(ctx) {
         if (!loc) return;
         loc.task.pomoCount = (Number(loc.task.pomoCount) || 0) + 1;
         ctx.scheduleSave();
-        renderTaskList();
+        const targetDate = originDate === state.selectedDate ? originDate : state.selectedDate;
+        if (!replaceTaskRow(taskId, targetDate, Boolean(state.searchQuery.trim()))) {
+            renderTaskList();
+        }
     }
 
     return {
         getAllDateKeys,
         getTasksForDate,
         getDaySummary,
+        getMonthSummaryMap,
+        getTasksRevision: () => tasksRevision,
+        markDirty: invalidateTaskCache,
         setTasksForDate,
         createTask,
         createTaskRange,

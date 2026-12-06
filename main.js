@@ -3,16 +3,16 @@
    Application Controller, State, Theme Sync, Extension Hooks & Boot
    ========================================================================== */
 
-import { Storage } from "./storage.js";
-import { createSyncModule } from "./sync.js";
+import { Storage, storageAdapter, normalizeQuickLinkUrl } from "./storage.js";
 import { toDateKey, fromDateKey, getTodayKey, addDays, formatFullDate, formatShortDate, escapeHtml } from "./dates.js";
-import { resolveDateToken, parseQuickAdd } from "./parser.js";
 import { createTasksModule, buildMarkdownExport } from "./tasks.js";
 import { createCalendarModule } from "./calendar.js";
-import { createPlannerModule } from "./planner.js";
 
-const THEME_KEY = "minimalist_todo_theme_v1";
-const ACCENT_KEY = "minimalist_todo_accent_v1";
+const APP_KEYS = globalThis.__MINIMALIST_TODO_KEYS__ || {
+    THEME: "minimalist_todo_theme_v1",
+    ACCENT: "minimalist_todo_accent_v1",
+    POMO: "minimalist_todo_pomo_v1"
+};
 
 const initialToday = getTodayKey();
 const initialDateObj = fromDateKey(initialToday);
@@ -41,7 +41,8 @@ const state = {
     toastTimer: null,
     searchTimer: null,
     lastTodayKey: initialToday,
-    lastGreetingStr: ""
+    lastGreetingStr: "",
+    lastDateStr: ""
 };
 
 const dom = {
@@ -218,6 +219,8 @@ const ctx = {
     switchView,
     getTasksForDate: (...args) => tasksMod.getTasksForDate(...args),
     getDaySummary: (...args) => tasksMod.getDaySummary(...args),
+    getMonthSummaryMap: (...args) => tasksMod.getMonthSummaryMap(...args),
+    getTasksRevision: () => tasksMod.getTasksRevision(),
     setTasksForDate: (...args) => tasksMod.setTasksForDate(...args),
     createTask: (...args) => tasksMod.createTask(...args),
     moveTaskToDate: (...args) => tasksMod.moveTaskToDate(...args),
@@ -231,7 +234,39 @@ const ctx = {
 
 const tasksMod = createTasksModule(ctx);
 const calendarMod = createCalendarModule(ctx);
-const plannerMod = createPlannerModule(ctx);
+
+let plannerMod = null;
+let plannerModPromise = null;
+let syncMod = null;
+let syncModPromise = null;
+let cmdMod = null;
+let cmdModPromise = null;
+let settingsMod = null;
+let settingsModPromise = null;
+
+function updateNavBadge() {
+    if (!dom.navPlansBadge) return;
+    const count = Array.isArray(state.plans) ? state.plans.length : 0;
+    dom.navPlansBadge.textContent = String(count);
+    dom.navPlansBadge.hidden = count === 0;
+}
+
+function ensurePlannerMod() {
+    if (plannerMod) return Promise.resolve(plannerMod);
+    if (!plannerModPromise) {
+        plannerModPromise = import("./planner.js").then(({ createPlannerModule }) => {
+            const mod = createPlannerModule(ctx);
+            mod.bindPlannerEvents();
+            if (state.templates.length === 0) {
+                state.templates = mod.getStarterTemplates();
+                scheduleSave();
+            }
+            plannerMod = mod;
+            return mod;
+        });
+    }
+    return plannerModPromise;
+}
 
 function renderSyncStatus(status) {
     if (dom.syncOpenBtn && dom.syncTriggerLabel) {
@@ -270,11 +305,119 @@ async function applySyncedDataset(remoteData) {
     applyLoadedDatasetToState(fresh);
 }
 
-const syncMod = createSyncModule({
-    getLocalData: () => state.data,
-    applyRemoteData: applySyncedDataset,
-    onStatusChange: renderSyncStatus
-});
+function bindSyncModalControls(mod) {
+    if (dom.syncForm) {
+        dom.syncForm.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            if (dom.syncError) {
+                dom.syncError.textContent = "";
+                dom.syncError.hidden = true;
+            }
+            if (dom.syncSignInBtn) {
+                dom.syncSignInBtn.disabled = true;
+                dom.syncSignInBtn.textContent = "Signing in...";
+            }
+            try {
+                await mod.signIn(dom.syncEmailInput.value, dom.syncPasswordInput.value);
+                if (dom.syncPasswordInput) dom.syncPasswordInput.value = "";
+                showToast("Signed in — cloud sync active.");
+            } catch (err) {
+                if (dom.syncError) {
+                    dom.syncError.textContent = err && err.message ? err.message : "Sign-in failed.";
+                    dom.syncError.hidden = false;
+                }
+            } finally {
+                if (dom.syncSignInBtn) {
+                    dom.syncSignInBtn.disabled = false;
+                    dom.syncSignInBtn.textContent = "Sign in";
+                }
+            }
+        });
+    }
+
+    if (dom.syncNowBtn) {
+        dom.syncNowBtn.addEventListener("click", async () => {
+            dom.syncNowBtn.disabled = true;
+            const res = await mod.syncNow();
+            dom.syncNowBtn.disabled = false;
+            if (res.ok) {
+                showToast(res.action === "pulled" ? "Updated from cloud." : "Synced with cloud.");
+            } else if (res.error) {
+                showToast(res.error);
+            }
+        });
+    }
+
+    if (dom.syncSignOutBtn) {
+        dom.syncSignOutBtn.addEventListener("click", async () => {
+            await mod.signOut();
+            showToast("Signed out — local storage intact.");
+        });
+    }
+}
+
+function ensureSyncMod() {
+    if (syncMod) return Promise.resolve(syncMod);
+    if (!syncModPromise) {
+        syncModPromise = import("./sync.js").then(({ createSyncModule }) => {
+            const mod = createSyncModule({
+                getLocalData: () => state.data,
+                applyRemoteData: applySyncedDataset,
+                onStatusChange: renderSyncStatus
+            });
+            bindSyncModalControls(mod);
+            syncMod = mod;
+            mod.init();
+            return mod;
+        });
+    }
+    return syncModPromise;
+}
+
+function ensureCmdPaletteMod() {
+    if (cmdMod) return Promise.resolve(cmdMod);
+    if (!cmdModPromise) {
+        cmdModPromise = import("./cmd-palette.js").then(({ createCommandPaletteModule }) => {
+            const mod = createCommandPaletteModule({
+                state,
+                dom,
+                tasksMod,
+                calendarMod,
+                selectDate,
+                switchView,
+                showToast,
+                toggleTheme,
+                openShortcutsModal,
+                openSettingsModal,
+                exportMarkdownBackup
+            });
+            mod.bindCommandPaletteEvents();
+            cmdMod = mod;
+            return mod;
+        });
+    }
+    return cmdModPromise;
+}
+
+function ensureSettingsMod() {
+    if (settingsMod) return Promise.resolve(settingsMod);
+    if (!settingsModPromise) {
+        settingsModPromise = import("./settings-modal.js").then(({ createSettingsModalModule }) => {
+            const mod = createSettingsModalModule({
+                state,
+                dom,
+                applySettings,
+                scheduleSave,
+                renderCalendar: (...args) => calendarMod.renderCalendar(...args),
+                renderTaskList: (...args) => tasksMod.renderTaskList(...args)
+            });
+            mod.bindSettingsModalEvents();
+            settingsMod = mod;
+            return mod;
+        });
+    }
+    return settingsModPromise;
+}
 
 /* -------------------- Chrome / Brave Extension Ready-Hooks -------------------- */
 
@@ -379,20 +522,22 @@ function syncPlansIntoDataset() {
 
 function scheduleSave() {
     syncPlansIntoDataset();
+    tasksMod.markDirty();
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(async () => {
         state.saveTimer = null;
-        await Storage.save(state.data);
-        syncMod.markLocalDirty();
+        const ok = await Storage.save(state.data);
+        if (ok && syncMod) syncMod.markLocalDirty();
     }, 300);
 }
 
 async function flushSaveNow() {
     syncPlansIntoDataset();
+    tasksMod.markDirty();
     clearTimeout(state.saveTimer);
     state.saveTimer = null;
     const ok = await Storage.save(state.data);
-    if (ok) syncMod.markLocalDirty();
+    if (ok && syncMod) syncMod.markLocalDirty();
     return ok;
 }
 
@@ -419,7 +564,7 @@ function applyTheme(theme) {
 
 function initTheme() {
     try {
-        const saved = localStorage.getItem(THEME_KEY);
+        const saved = localStorage.getItem(APP_KEYS.THEME);
         applyTheme(saved === "light" || saved === "dark" ? saved : null);
     } catch (_) {
         applyTheme(null);
@@ -442,7 +587,7 @@ function toggleTheme() {
     const next = getEffectiveTheme() === "dark" ? "light" : "dark";
     applyTheme(next);
     try {
-        localStorage.setItem(THEME_KEY, next);
+        localStorage.setItem(APP_KEYS.THEME, next);
     } catch (_) {
         // Ignore storage quota errors
     }
@@ -475,7 +620,20 @@ function updateGreetingAndDate() {
         tasksMod.renderTaskList();
     }
 
-    dom.todayFullDate.textContent = formatFullDate(todayKey);
+    const nextDateStr = formatFullDate(todayKey);
+    if (nextDateStr !== state.lastDateStr) {
+        dom.todayFullDate.textContent = nextDateStr;
+        state.lastDateStr = nextDateStr;
+    }
+}
+
+function scheduleGreetingTick() {
+    const now = new Date();
+    const msUntilNextMinute = (60 - now.getSeconds()) * 1000 - now.getMilliseconds() + 25;
+    setTimeout(() => {
+        updateGreetingAndDate();
+        scheduleGreetingTick();
+    }, Math.max(250, msUntilNextMinute));
 }
 
 /* -------------------- Toast Notifications -------------------- */
@@ -514,9 +672,51 @@ const pomo = {
     taskTitle: "",
     phase: "focus",
     remainingSec: 25 * 60,
+    endTimeMs: 0,
     running: false,
     timerId: null
 };
+let lastPomoDisplayStr = "";
+let lastPomoDocTitle = "";
+
+function clearPomoInterval() {
+    if (pomo.timerId !== null) {
+        clearInterval(pomo.timerId);
+        pomo.timerId = null;
+    }
+}
+
+function startPomoInterval() {
+    clearPomoInterval();
+    pomo.timerId = setInterval(tickPomodoro, 1000);
+}
+
+function computePomoRemainingSec(endTimeMs) {
+    return Math.max(0, Math.ceil((endTimeMs - Date.now()) / 1000));
+}
+
+function persistPomoState() {
+    try {
+        if (!pomo.taskId) {
+            localStorage.removeItem(APP_KEYS.POMO);
+            return;
+        }
+        localStorage.setItem(
+            APP_KEYS.POMO,
+            JSON.stringify({
+                taskId: pomo.taskId,
+                originDate: pomo.originDate,
+                taskTitle: pomo.taskTitle,
+                phase: pomo.phase,
+                remainingSec: pomo.remainingSec,
+                endTimeMs: pomo.endTimeMs,
+                running: pomo.running
+            })
+        );
+    } catch (_) {
+        // Ignore storage errors
+    }
+}
 
 function getPomoDurations() {
     const s = state.data.settings || {};
@@ -549,39 +749,63 @@ function playPomoChime() {
 }
 
 function formatCountdown(sec) {
-    const m = Math.floor(sec / 60);
-    const s = sec % 60;
+    const safeSec = Math.max(0, Math.floor(sec));
+    const m = Math.floor(safeSec / 60);
+    const s = safeSec % 60;
     return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
+}
+
+function updatePomoCountdownDisplay() {
+    if (!pomo.taskId || !dom.pomoDisplay) return;
+    const timeStr = formatCountdown(pomo.remainingSec);
+    if (timeStr !== lastPomoDisplayStr) {
+        dom.pomoDisplay.textContent = timeStr;
+        lastPomoDisplayStr = timeStr;
+    }
+    const nextTitle = pomo.running
+        ? `${timeStr} · ${pomo.phase === "focus" ? "Focus" : "Break"}`
+        : BASE_DOC_TITLE;
+    if (nextTitle !== lastPomoDocTitle) {
+        document.title = nextTitle;
+        lastPomoDocTitle = nextTitle;
+    }
 }
 
 function renderPomoBar() {
     if (!dom.pomoBar) return;
     if (!pomo.taskId) {
         dom.pomoBar.hidden = true;
-        document.title = BASE_DOC_TITLE;
+        lastPomoDisplayStr = "";
+        if (lastPomoDocTitle !== BASE_DOC_TITLE) {
+            document.title = BASE_DOC_TITLE;
+            lastPomoDocTitle = BASE_DOC_TITLE;
+        }
         return;
     }
     dom.pomoBar.hidden = false;
     dom.pomoPhase.textContent = pomo.phase === "focus" ? "Focus" : "Break";
     dom.pomoTaskTitle.textContent = pomo.taskTitle;
-    const timeStr = formatCountdown(pomo.remainingSec);
-    dom.pomoDisplay.textContent = timeStr;
     dom.pomoToggleBtn.textContent = pomo.running ? "Pause" : "Resume";
-    document.title = pomo.running ? `${timeStr} · ${pomo.phase === "focus" ? "Focus" : "Break"}` : BASE_DOC_TITLE;
+    lastPomoDisplayStr = "";
+    updatePomoCountdownDisplay();
 }
 
 function stopPomodoro() {
-    clearInterval(pomo.timerId);
-    pomo.timerId = null;
+    clearPomoInterval();
     pomo.running = false;
     pomo.taskId = null;
     pomo.originDate = "";
     pomo.taskTitle = "";
+    pomo.endTimeMs = 0;
+    pomo.remainingSec = 0;
+    persistPomoState();
     renderPomoBar();
 }
 
 function advancePomoPhase(completed) {
     const { workSec, breakSec } = getPomoDurations();
+    const wasRunning = pomo.running;
+    clearPomoInterval();
     if (pomo.phase === "focus") {
         if (completed && pomo.taskId) {
             tasksMod.incrementTaskPomo(pomo.taskId, pomo.originDate);
@@ -590,6 +814,12 @@ function advancePomoPhase(completed) {
         }
         pomo.phase = "break";
         pomo.remainingSec = breakSec;
+        if (wasRunning) {
+            pomo.endTimeMs = Date.now() + breakSec * 1000;
+            startPomoInterval();
+        } else {
+            pomo.endTimeMs = 0;
+        }
     } else {
         if (completed) {
             playPomoChime();
@@ -597,48 +827,105 @@ function advancePomoPhase(completed) {
         }
         pomo.phase = "focus";
         pomo.remainingSec = workSec;
+        pomo.endTimeMs = 0;
         pomo.running = false;
-        clearInterval(pomo.timerId);
-        pomo.timerId = null;
     }
+    persistPomoState();
     renderPomoBar();
 }
 
 function tickPomodoro() {
-    if (!pomo.running) return;
-    if (pomo.remainingSec > 1) {
-        pomo.remainingSec -= 1;
-        renderPomoBar();
+    if (!pomo.running || !pomo.endTimeMs) return;
+    const remaining = computePomoRemainingSec(pomo.endTimeMs);
+    if (remaining > 0) {
+        pomo.remainingSec = remaining;
+        updatePomoCountdownDisplay();
         return;
     }
+    clearPomoInterval();
     pomo.remainingSec = 0;
+    pomo.endTimeMs = 0;
     advancePomoPhase(true);
 }
 
 function startPomodoro(task, originDate) {
     const { workSec } = getPomoDurations();
-    clearInterval(pomo.timerId);
+    clearPomoInterval();
     pomo.taskId = task.id;
     pomo.originDate = originDate;
     pomo.taskTitle = task.title;
     pomo.phase = "focus";
     pomo.remainingSec = workSec;
+    pomo.endTimeMs = Date.now() + workSec * 1000;
     pomo.running = true;
-    pomo.timerId = setInterval(tickPomodoro, 1000);
+    startPomoInterval();
+    persistPomoState();
     renderPomoBar();
 }
 
 function togglePomodoroPause() {
     if (!pomo.taskId) return;
     if (pomo.running) {
+        pomo.remainingSec = pomo.endTimeMs ? computePomoRemainingSec(pomo.endTimeMs) : pomo.remainingSec;
+        pomo.endTimeMs = 0;
         pomo.running = false;
-        clearInterval(pomo.timerId);
-        pomo.timerId = null;
+        clearPomoInterval();
     } else {
+        const secs = Math.max(1, pomo.remainingSec || 1);
+        pomo.remainingSec = secs;
+        pomo.endTimeMs = Date.now() + secs * 1000;
         pomo.running = true;
-        pomo.timerId = setInterval(tickPomodoro, 1000);
+        startPomoInterval();
     }
+    persistPomoState();
     renderPomoBar();
+}
+
+function restorePomodoroState() {
+    try {
+        const raw = localStorage.getItem(APP_KEYS.POMO);
+        if (!raw) return;
+        const saved = JSON.parse(raw);
+        if (!saved || !saved.taskId) return;
+        pomo.taskId = String(saved.taskId);
+        pomo.originDate = typeof saved.originDate === "string" ? saved.originDate : "";
+        pomo.taskTitle = typeof saved.taskTitle === "string" ? saved.taskTitle : "";
+        pomo.phase = saved.phase === "break" ? "break" : "focus";
+
+        if (saved.running && Number(saved.endTimeMs) > 0) {
+            const remaining = computePomoRemainingSec(Number(saved.endTimeMs));
+            if (remaining > 0) {
+                pomo.remainingSec = remaining;
+                pomo.endTimeMs = Number(saved.endTimeMs);
+                pomo.running = true;
+                startPomoInterval();
+                renderPomoBar();
+                return;
+            }
+            const { workSec, breakSec } = getPomoDurations();
+            pomo.running = false;
+            pomo.endTimeMs = 0;
+            if (pomo.phase === "focus") {
+                tasksMod.incrementTaskPomo(pomo.taskId, pomo.originDate);
+                pomo.phase = "break";
+                pomo.remainingSec = breakSec;
+            } else {
+                pomo.phase = "focus";
+                pomo.remainingSec = workSec;
+            }
+            persistPomoState();
+            renderPomoBar();
+            return;
+        }
+
+        const savedRem = Math.max(1, Math.floor(Number(saved.remainingSec) || getPomoDurations().workSec));
+        pomo.remainingSec = savedRem;
+        pomo.endTimeMs = 0;
+        pomo.running = false;
+        renderPomoBar();
+    } catch (_) {
+        // Ignore corrupted timer persistence
+    }
 }
 
 /* -------------------- View & Date Navigation -------------------- */
@@ -656,7 +943,7 @@ function triggerViewEnterAnimation(el) {
     }, { once: true });
 }
 
-function switchView(viewName) {
+async function switchView(viewName) {
     const nextView = viewName === "planner" ? "planner" : "tasks";
     const changed = state.activeView !== nextView;
     state.activeView = nextView;
@@ -674,7 +961,9 @@ function switchView(viewName) {
     }
 
     if (isPlanner) {
-        plannerMod.renderPlanner();
+        const mod = await ensurePlannerMod();
+        if (state.activeView !== "planner") return;
+        mod.renderPlanner();
         if (changed) triggerViewEnterAnimation(dom.plannerView);
     } else {
         calendarMod.renderCalendar();
@@ -724,164 +1013,15 @@ function selectDate(newDateKey) {
     tasksMod.renderTaskList();
 }
 
-/* -------------------- Command Palette (Ctrl/Cmd+K) -------------------- */
+/* -------------------- Command Palette, Modals & Quick Links -------------------- */
 
-let cmdItems = [];
-let cmdSelectedIndex = 0;
-
-function getCommandPaletteItems(rawQuery) {
-    const query = rawQuery.trim();
-    const lower = query.toLowerCase();
-    const todayKey = getTodayKey();
-    const items = [];
-
-    if (/^\d{4}-\d{2}-\d{2}$/.test(query)) {
-        items.push({
-            label: `Jump to ${formatFullDate(query)}`,
-            hint: query,
-            run: () => {
-                switchView("tasks");
-                selectDate(query);
-            }
-        });
-    } else if (query) {
-        const resolved = resolveDateToken(query, todayKey);
-        if (resolved) {
-            items.push({
-                label: `Jump to ${formatFullDate(resolved)}`,
-                hint: "Date",
-                run: () => {
-                    switchView("tasks");
-                    selectDate(resolved);
-                }
-            });
-        }
-    }
-
-    if (query) {
-        const cleanRaw = query.replace(/^(add|new|task)\s+/i, "");
-        const parsed = parseQuickAdd(cleanRaw, state.selectedDate >= todayKey ? state.selectedDate : todayKey);
-        items.push({
-            label: `Add task: "${parsed.title}"`,
-            hint: formatShortDate(parsed.fromDate),
-            run: () => {
-                const entries = tasksMod.createTaskRange(parsed.fromDate, parsed.toDate, {
-                    title: parsed.title,
-                    priority: parsed.priority || (state.data.settings && state.data.settings.defaultPriority) || "medium",
-                    time: parsed.time || "",
-                    repeat: parsed.repeat || { type: "none", days: [] },
-                    tags: parsed.tags || [],
-                    notes: ""
-                });
-                for (const entry of entries) calendarMod.updateCalendarDayIndicator(entry.date);
-                switchView("tasks");
-                selectDate(parsed.fromDate);
-                showToast(`Added "${parsed.title}".`);
-            }
-        });
-    }
-
-    const staticActions = [
-        {
-            label: "Jump to Today",
-            hint: "T",
-            run: () => { switchView("tasks"); selectDate(todayKey); }
-        },
-        {
-            label: "Jump to Tomorrow",
-            hint: formatShortDate(addDays(todayKey, 1)),
-            run: () => { switchView("tasks"); selectDate(addDays(todayKey, 1)); }
-        },
-        {
-            label: "New Task (open composer)",
-            hint: "N",
-            run: () => { switchView("tasks"); tasksMod.openComposer(); }
-        },
-        {
-            label: "Switch to Tasks view",
-            hint: "View",
-            run: () => switchView("tasks")
-        },
-        {
-            label: "Switch to Planner view",
-            hint: "View",
-            run: () => switchView("planner")
-        },
-        {
-            label: `Toggle Calendar ${state.calView === "month" ? "Week" : "Month"} view`,
-            hint: "Calendar",
-            run: () => {
-                state.calView = state.calView === "month" ? "week" : "month";
-                switchView("tasks");
-            }
-        },
-        {
-            label: "Toggle Light / Dark theme",
-            hint: "Theme",
-            run: () => toggleTheme()
-        },
-        {
-            label: "Keyboard shortcuts help",
-            hint: "?",
-            run: () => openShortcutsModal()
-        },
-        {
-            label: "Open Settings",
-            hint: "Prefs",
-            run: () => openSettingsModal()
-        },
-        {
-            label: "Export tasks as Markdown",
-            hint: ".md",
-            run: () => exportMarkdownBackup()
-        }
-    ];
-
-    for (const act of staticActions) {
-        if (!lower || act.label.toLowerCase().includes(lower) || act.hint.toLowerCase().includes(lower)) {
-            items.push(act);
-        }
-    }
-    return items;
-}
-
-function renderCommandPaletteList() {
-    if (!dom.cmdPaletteList) return;
-    cmdItems = getCommandPaletteItems(dom.cmdPaletteInput.value);
-    if (cmdSelectedIndex >= cmdItems.length) cmdSelectedIndex = 0;
-
-    const frag = document.createDocumentFragment();
-    cmdItems.forEach((item, idx) => {
-        const li = document.createElement("li");
-        li.className = `cmd-palette-item${idx === cmdSelectedIndex ? " is-selected" : ""}`;
-        li.dataset.cmdIndex = String(idx);
-        li.setAttribute("role", "option");
-        li.setAttribute("aria-selected", idx === cmdSelectedIndex ? "true" : "false");
-        li.innerHTML = `<span>${escapeHtml(item.label)}</span><span class="cmd-palette-hint">${escapeHtml(item.hint)}</span>`;
-        frag.appendChild(li);
-    });
-    dom.cmdPaletteList.replaceChildren(frag);
-}
-
-function openCommandPalette() {
-    if (!dom.cmdPaletteBackdrop) return;
-    dom.cmdPaletteBackdrop.hidden = false;
-    dom.cmdPaletteInput.value = "";
-    cmdSelectedIndex = 0;
-    renderCommandPaletteList();
-    dom.cmdPaletteInput.focus();
+async function openCommandPalette() {
+    const mod = await ensureCmdPaletteMod();
+    mod.openCommandPalette();
 }
 
 function closeCommandPalette() {
-    if (!dom.cmdPaletteBackdrop) return;
-    dom.cmdPaletteBackdrop.hidden = true;
-}
-
-function executeCommandAt(idx) {
-    const item = cmdItems[idx];
-    if (!item) return;
-    closeCommandPalette();
-    item.run();
+    if (cmdMod) cmdMod.closeCommandPalette();
 }
 
 function openShortcutsModal() {
@@ -901,42 +1041,18 @@ function applySettings() {
         document.documentElement.setAttribute("data-accent", accent);
     }
     try {
-        localStorage.setItem(ACCENT_KEY, accent);
+        localStorage.setItem(APP_KEYS.ACCENT, accent);
     } catch (_) {
         // Ignore storage errors
     }
 
-    if (dom.settingAccentGroup) {
-        for (const btn of dom.settingAccentGroup.querySelectorAll(".accent-swatch")) {
-            btn.classList.toggle("is-active", btn.dataset.accent === accent);
-        }
-    }
-    if (dom.settingWeekStart) dom.settingWeekStart.value = String(s.weekStart === 1 ? 1 : 0);
-    if (dom.settingClockFormat) dom.settingClockFormat.value = s.clock24h ? "24" : "12";
-    if (dom.settingDefaultPriority) dom.settingDefaultPriority.value = s.defaultPriority || "medium";
-    if (dom.settingPomoWork) dom.settingPomoWork.value = String(s.pomoWorkMinutes || 25);
-    if (dom.settingPomoBreak) dom.settingPomoBreak.value = String(s.pomoBreakMinutes || 5);
     if (dom.taskSortSelect) dom.taskSortSelect.value = s.sortBy || "time";
     if (dom.onboardingHint) dom.onboardingHint.hidden = Boolean(s.onboardingDismissed);
     renderQuickLinks();
+    if (settingsMod) settingsMod.syncControls();
 }
 
 let quickLinksEditing = false;
-
-function normalizeLinkUrl(rawUrl) {
-    let trimmed = String(rawUrl || "").trim();
-    if (!trimmed) return "";
-    if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)) {
-        trimmed = `https://${trimmed}`;
-    }
-    try {
-        const parsed = new URL(trimmed);
-        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return "";
-        return parsed.href;
-    } catch (_) {
-        return "";
-    }
-}
 
 function renderQuickLinks() {
     if (!dom.quickLinksList) return;
@@ -961,24 +1077,25 @@ function renderQuickLinks() {
     dom.quickLinksList.replaceChildren(frag);
 }
 
-function openSettingsModal() {
-    if (!dom.settingsBackdrop) return;
-    applySettings();
-    dom.settingsBackdrop.hidden = false;
+async function openSettingsModal() {
+    const mod = await ensureSettingsMod();
+    mod.openSettingsModal();
 }
 
 function closeSettingsModal() {
-    if (dom.settingsBackdrop) dom.settingsBackdrop.hidden = true;
+    if (settingsMod) settingsMod.closeSettingsModal();
+    else if (dom.settingsBackdrop) dom.settingsBackdrop.hidden = true;
 }
 
-function openSyncModal() {
+async function openSyncModal() {
     if (!dom.syncBackdrop) return;
     if (dom.syncError) {
         dom.syncError.textContent = "";
         dom.syncError.hidden = true;
     }
     dom.syncBackdrop.hidden = false;
-    const status = syncMod.getStatus();
+    const mod = await ensureSyncMod();
+    const status = mod.getStatus();
     if (!status.signedIn && dom.syncEmailInput) {
         dom.syncEmailInput.focus();
     }
@@ -1065,7 +1182,6 @@ function bindEvents() {
 
     tasksMod.bindTaskEvents();
     calendarMod.bindCalendarEvents();
-    plannerMod.bindPlannerEvents();
 
     if (dom.pomoToggleBtn) dom.pomoToggleBtn.addEventListener("click", togglePomodoroPause);
     if (dom.pomoSkipBtn) {
@@ -1075,42 +1191,6 @@ function bindEvents() {
         });
     }
     if (dom.pomoStopBtn) dom.pomoStopBtn.addEventListener("click", stopPomodoro);
-
-    if (dom.cmdPaletteBackdrop) {
-        dom.cmdPaletteBackdrop.addEventListener("click", (e) => {
-            if (e.target === dom.cmdPaletteBackdrop) closeCommandPalette();
-        });
-        dom.cmdPaletteInput.addEventListener("input", () => {
-            cmdSelectedIndex = 0;
-            renderCommandPaletteList();
-        });
-        dom.cmdPaletteInput.addEventListener("keydown", (e) => {
-            if (e.key === "ArrowDown") {
-                e.preventDefault();
-                if (cmdItems.length > 0) {
-                    cmdSelectedIndex = (cmdSelectedIndex + 1) % cmdItems.length;
-                    renderCommandPaletteList();
-                }
-            } else if (e.key === "ArrowUp") {
-                e.preventDefault();
-                if (cmdItems.length > 0) {
-                    cmdSelectedIndex = (cmdSelectedIndex - 1 + cmdItems.length) % cmdItems.length;
-                    renderCommandPaletteList();
-                }
-            } else if (e.key === "Enter") {
-                e.preventDefault();
-                executeCommandAt(cmdSelectedIndex);
-            } else if (e.key === "Escape") {
-                e.preventDefault();
-                closeCommandPalette();
-            }
-        });
-        dom.cmdPaletteList.addEventListener("click", (e) => {
-            const li = e.target.closest(".cmd-palette-item");
-            if (!li) return;
-            executeCommandAt(Number(li.dataset.cmdIndex));
-        });
-    }
 
     if (dom.shortcutsBackdrop) {
         dom.shortcutsBackdrop.addEventListener("click", (e) => {
@@ -1124,59 +1204,6 @@ function bindEvents() {
     if (dom.settingsBtn) {
         dom.settingsBtn.addEventListener("click", openSettingsModal);
     }
-    if (dom.settingsBackdrop) {
-        dom.settingsBackdrop.addEventListener("click", (e) => {
-            if (e.target === dom.settingsBackdrop) closeSettingsModal();
-        });
-    }
-    if (dom.settingsCloseBtn) {
-        dom.settingsCloseBtn.addEventListener("click", closeSettingsModal);
-    }
-    if (dom.settingAccentGroup) {
-        dom.settingAccentGroup.addEventListener("click", (e) => {
-            const swatch = e.target.closest(".accent-swatch");
-            if (!swatch || !swatch.dataset.accent) return;
-            state.data.settings.accent = swatch.dataset.accent;
-            applySettings();
-            scheduleSave();
-        });
-    }
-    if (dom.settingWeekStart) {
-        dom.settingWeekStart.addEventListener("change", () => {
-            state.data.settings.weekStart = dom.settingWeekStart.value === "1" ? 1 : 0;
-            scheduleSave();
-            calendarMod.renderCalendar();
-        });
-    }
-    if (dom.settingClockFormat) {
-        dom.settingClockFormat.addEventListener("change", () => {
-            state.data.settings.clock24h = dom.settingClockFormat.value === "24";
-            scheduleSave();
-            tasksMod.renderTaskList();
-        });
-    }
-    if (dom.settingDefaultPriority) {
-        dom.settingDefaultPriority.addEventListener("change", () => {
-            state.data.settings.defaultPriority = dom.settingDefaultPriority.value;
-            scheduleSave();
-        });
-    }
-    if (dom.settingPomoWork) {
-        dom.settingPomoWork.addEventListener("change", () => {
-            const val = Math.max(1, Math.min(120, Math.floor(Number(dom.settingPomoWork.value) || 25)));
-            dom.settingPomoWork.value = String(val);
-            state.data.settings.pomoWorkMinutes = val;
-            scheduleSave();
-        });
-    }
-    if (dom.settingPomoBreak) {
-        dom.settingPomoBreak.addEventListener("change", () => {
-            const val = Math.max(1, Math.min(60, Math.floor(Number(dom.settingPomoBreak.value) || 5)));
-            dom.settingPomoBreak.value = String(val);
-            state.data.settings.pomoBreakMinutes = val;
-            scheduleSave();
-        });
-    }
 
     if (dom.syncOpenBtn) {
         dom.syncOpenBtn.addEventListener("click", openSyncModal);
@@ -1188,55 +1215,6 @@ function bindEvents() {
     }
     if (dom.syncCloseBtn) {
         dom.syncCloseBtn.addEventListener("click", closeSyncModal);
-    }
-
-    if (dom.syncForm) {
-        dom.syncForm.addEventListener("submit", async (e) => {
-            e.preventDefault();
-            if (dom.syncError) {
-                dom.syncError.textContent = "";
-                dom.syncError.hidden = true;
-            }
-            if (dom.syncSignInBtn) {
-                dom.syncSignInBtn.disabled = true;
-                dom.syncSignInBtn.textContent = "Signing in...";
-            }
-            try {
-                await syncMod.signIn(dom.syncEmailInput.value, dom.syncPasswordInput.value);
-                if (dom.syncPasswordInput) dom.syncPasswordInput.value = "";
-                showToast("Signed in — cloud sync active.");
-            } catch (err) {
-                if (dom.syncError) {
-                    dom.syncError.textContent = err && err.message ? err.message : "Sign-in failed.";
-                    dom.syncError.hidden = false;
-                }
-            } finally {
-                if (dom.syncSignInBtn) {
-                    dom.syncSignInBtn.disabled = false;
-                    dom.syncSignInBtn.textContent = "Sign in";
-                }
-            }
-        });
-    }
-
-    if (dom.syncNowBtn) {
-        dom.syncNowBtn.addEventListener("click", async () => {
-            dom.syncNowBtn.disabled = true;
-            const res = await syncMod.syncNow();
-            dom.syncNowBtn.disabled = false;
-            if (res.ok) {
-                showToast(res.action === "pulled" ? "Updated from cloud." : "Synced with cloud.");
-            } else if (res.error) {
-                showToast(res.error);
-            }
-        });
-    }
-
-    if (dom.syncSignOutBtn) {
-        dom.syncSignOutBtn.addEventListener("click", async () => {
-            await syncMod.signOut();
-            showToast("Signed out — local storage intact.");
-        });
     }
 
     if (dom.quickLinksAddBtn) {
@@ -1263,7 +1241,7 @@ function bindEvents() {
         dom.quickLinkForm.addEventListener("submit", (e) => {
             e.preventDefault();
             const label = dom.quickLinkLabel.value.trim();
-            const url = normalizeLinkUrl(dom.quickLinkUrl.value);
+            const url = normalizeQuickLinkUrl(dom.quickLinkUrl.value);
             if (!label || !url) {
                 showToast("Enter a valid label and http(s) URL.");
                 return;
@@ -1309,10 +1287,12 @@ function bindEvents() {
         dom.searchClear.classList.toggle("is-visible", val.length > 0);
         clearTimeout(state.searchTimer);
         state.searchTimer = setTimeout(() => {
+            const nextTrimmed = val.trim().toLowerCase();
+            const prevTrimmed = state.searchQuery.trim().toLowerCase();
             state.searchQuery = val;
             if (state.activeView !== "tasks") {
                 switchView("tasks");
-            } else {
+            } else if (nextTrimmed !== prevTrimmed) {
                 tasksMod.renderTaskList();
             }
         }, 150);
@@ -1349,13 +1329,15 @@ function bindEvents() {
                 state.plans = Array.isArray(imported.plans) ? imported.plans : [];
                 state.templates = Array.isArray(imported.templates) ? imported.templates : [];
                 state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
+                tasksMod.markDirty();
                 const dateCount = tasksMod.getAllDateKeys().length;
                 const rolled = tasksMod.rolloverUnfinishedPastTasks(getTodayKey());
                 applySettings();
-                plannerMod.updateNavBadge();
+                updateNavBadge();
                 ExtensionBridge.updateBadge();
                 if (state.activeView === "planner") {
-                    plannerMod.renderPlanner();
+                    const mod = await ensurePlannerMod();
+                    mod.renderPlanner();
                 } else {
                     calendarMod.renderCalendar();
                     tasksMod.renderTaskList();
@@ -1398,7 +1380,7 @@ function bindEvents() {
                 target.isContentEditable);
 
         if (e.key === "Escape") {
-            if (typeof plannerMod.isImportModalOpen === "function" && plannerMod.isImportModalOpen()) {
+            if (plannerMod && typeof plannerMod.isImportModalOpen === "function" && plannerMod.isImportModalOpen()) {
                 plannerMod.closeImportModal();
                 return;
             }
@@ -1499,18 +1481,18 @@ function bindEvents() {
             if (state.saveTimer) {
                 await flushSaveNow();
             }
-            syncMod.flushPushNow();
+            if (syncMod) syncMod.flushPushNow();
         } else if (document.visibilityState === "visible") {
-            syncMod.syncOnFocus();
+            if (syncMod) syncMod.syncOnFocus();
         }
     });
 
     window.addEventListener("focus", () => {
-        syncMod.syncOnFocus();
+        if (syncMod) syncMod.syncOnFocus();
     });
 
     window.addEventListener("online", () => {
-        syncMod.syncOnFocus();
+        if (syncMod) syncMod.syncOnFocus();
     });
 
     window.addEventListener("pagehide", () => {
@@ -1531,12 +1513,13 @@ function applyLoadedDatasetToState(fresh) {
     }
     state.editingTaskId = null;
     state.editingTaskDate = null;
+    tasksMod.markDirty();
 
     applySettings();
-    plannerMod.updateNavBadge();
+    updateNavBadge();
     ExtensionBridge.updateBadge();
     if (state.activeView === "planner") {
-        plannerMod.renderPlanner();
+        ensurePlannerMod().then((mod) => mod.renderPlanner());
     } else {
         calendarMod.renderCalendar();
         tasksMod.renderTaskList();
@@ -1562,23 +1545,24 @@ async function init() {
     state.templates = Array.isArray(loadedDataset.templates) ? loadedDataset.templates : [];
     state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
 
-    if (state.templates.length === 0) {
-        state.templates = plannerMod.getStarterTemplates();
-        scheduleSave();
-    }
-
     ExtensionBridge.initSaveTabAction();
     applySettings();
     const rollover = tasksMod.rolloverUnfinishedPastTasks(initialToday);
     updateGreetingAndDate();
-    plannerMod.updateNavBadge();
+    updateNavBadge();
     ExtensionBridge.updateBadge();
-    setInterval(updateGreetingAndDate, 30000);
+    scheduleGreetingTick();
     calendarMod.renderCalendar();
     tasksMod.renderTaskList();
+    restorePomodoroState();
     bindEvents();
     bindExternalSync();
-    syncMod.init();
+
+    storageAdapter.get("minimalist_todo_auth_v1").then((auth) => {
+        if (auth && (auth.access_token || auth.refresh_token)) {
+            ensureSyncMod();
+        }
+    }).catch(() => {});
 
     if (!ExtensionBridge.isExtensionContext() && "serviceWorker" in navigator) {
         navigator.serviceWorker.register("./sw.js").catch(() => {});

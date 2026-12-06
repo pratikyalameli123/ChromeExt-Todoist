@@ -20,8 +20,7 @@
     "newtab": "index.html"
   },
   "permissions": [
-    "storage",
-    "tabs"
+    "storage"
   ],
   "host_permissions": [
     "https://guqxxjtljodtbvmegizg.supabase.co/*"

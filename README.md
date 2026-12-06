@@ -23,18 +23,28 @@ A calm, offline-first minimalist to-do and planning web app built with plain HTM
 
 ```text
 .
-├── index.html      # Semantic markup only (no inline styles or scripts)
-├── styles.css      # Minimalist light/dark theme, accent presets, and layout styles
-├── theme.js        # Pre-paint script in <head> to apply theme & accent without flash
-├── storage.js      # Async storage adapter, schema migrations (v11), and sanitizers
-├── dates.js        # Local-timezone-safe date formatting and range utilities
-├── parser.js       # Natural language quick-add parser
-├── tasks.js        # Task CRUD, repeat engine, sorting, filtering, and Markdown export
-├── calendar.js     # Month/Week calendar rendering, drag-drop targets, and weekly stats
-├── planner.js      # Multi-step plans, templates, and calendar sync
-├── main.js         # App controller, Pomodoro, command palette, settings, and multi-tab sync
-├── CHANGELOG.md    # Feature history
-└── README.md       # Project documentation
+├── manifest.json     # Chrome/Edge Manifest V3 extension configuration (newtab override)
+├── app.webmanifest   # PWA web app manifest
+├── sw.js             # PWA service worker (cache-first static assets, SWR for app shell)
+├── index.html        # Semantic markup only (no inline styles or scripts)
+├── styles.css        # Minimalist light/dark theme, accent presets, and layout styles
+├── keys.js           # Shared localStorage key constants loaded before paint
+├── theme.js          # Pre-paint script in <head> to apply theme & accent without flash
+├── storage.js        # Async storage adapter, schema migrations (v11), and sanitizers
+├── sync.js           # Lazy-loaded Supabase cloud sync engine (session-gated)
+├── dates.js          # Local-timezone-safe date formatting and range utilities
+├── parser.js         # Natural language quick-add parser
+├── tasks.js          # Task CRUD, repeat engine, sorting, filtering, and Markdown export
+├── calendar.js       # Month/Week calendar rendering, drag-drop targets, and weekly stats
+├── planner.js        # Lazy-loaded multi-step plans, templates, and calendar sync
+├── planner-import.js # Lazy-loaded JSON AI-plan parser & prompt generator
+├── cmd-palette.js    # Lazy-loaded Ctrl/Cmd+K command palette module
+├── settings-modal.js # Lazy-loaded preferences modal module
+├── main.js           # App controller, Pomodoro timer, quick links, and boot orchestration
+├── icons/            # App & extension PNG icons (16px–512px)
+├── fonts/            # Local Plus Jakarta Sans, Inter, and JetBrains Mono WOFF2 fonts
+├── CHANGELOG.md      # Feature history
+└── README.md         # Project documentation
 ```
 
 ## How to Run Locally

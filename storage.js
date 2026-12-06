@@ -41,7 +41,7 @@ function copySafeFields(rawObj) {
 
 let memoryData = createEmptyDataset();
 let lastSerialized = "";
-const recentLocalWrites = new Set();
+let localWriteSeq = 0;
 
 function hasChromeStorage() {
     return typeof chrome !== "undefined" && Boolean(chrome.storage && chrome.storage.local);
@@ -49,25 +49,40 @@ function hasChromeStorage() {
 
 const adapter = {
     async get(key) {
-        if (hasChromeStorage()) {
-            const result = await chrome.storage.local.get(key);
-            return result && Object.prototype.hasOwnProperty.call(result, key) ? result[key] : null;
+        try {
+            if (hasChromeStorage()) {
+                const result = await chrome.storage.local.get(key);
+                return result && Object.prototype.hasOwnProperty.call(result, key) ? result[key] : null;
+            }
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+        } catch (_) {
+            return null;
         }
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : null;
     },
-    async set(key, value) {
-        const serialized = JSON.stringify(value);
-        lastSerialized = serialized;
-        recentLocalWrites.add(serialized);
-        const timer = setTimeout(() => recentLocalWrites.delete(serialized), 2000);
-        if (typeof timer.unref === "function") timer.unref();
+    async set(key, value, preSerialized = null) {
+        const serialized = typeof preSerialized === "string" ? preSerialized : JSON.stringify(value);
+        if (key === STORAGE_KEY) {
+            lastSerialized = serialized;
+            localWriteSeq += 1;
+        }
 
         if (hasChromeStorage()) {
             await chrome.storage.local.set({ [key]: value });
             return;
         }
         localStorage.setItem(key, serialized);
+    },
+    async remove(key) {
+        if (key === STORAGE_KEY) {
+            lastSerialized = "";
+            localWriteSeq += 1;
+        }
+        if (hasChromeStorage()) {
+            await chrome.storage.local.remove(key);
+            return;
+        }
+        localStorage.removeItem(key);
     },
     onChanged(listener) {
         if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
@@ -76,7 +91,7 @@ const adapter = {
                 const change = changes[STORAGE_KEY];
                 if (!change) return;
                 const incomingSerialized = change.newValue !== undefined ? JSON.stringify(change.newValue) : "";
-                if (incomingSerialized && (incomingSerialized === lastSerialized || recentLocalWrites.has(incomingSerialized))) {
+                if (incomingSerialized && incomingSerialized === lastSerialized) {
                     return;
                 }
                 listener();
@@ -88,7 +103,7 @@ const adapter = {
         const handler = (event) => {
             if (event.storageArea !== localStorage) return;
             if (event.key !== STORAGE_KEY) return;
-            if (event.newValue !== null && (event.newValue === lastSerialized || recentLocalWrites.has(event.newValue))) {
+            if (event.newValue !== null && event.newValue === lastSerialized) {
                 return;
             }
             listener();
@@ -108,8 +123,10 @@ function createEmptyDataset() {
     };
 }
 
+/* Rejects any non-http/https URL (e.g. javascript:, data:, file:, vbscript:) and control characters. */
 function normalizeQuickLinkUrl(rawUrl) {
     if (typeof rawUrl !== "string") return "";
+    if (/[\u0000-\u001F\u007F]/.test(rawUrl)) return "";
     let trimmed = rawUrl.trim();
     if (!trimmed) return "";
     if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(trimmed)) {
@@ -413,12 +430,17 @@ async function save(data) {
     try {
         const clean = migrate(data);
         memoryData = clean;
-        await adapter.set(STORAGE_KEY, clean);
+        const serialized = JSON.stringify(clean);
+        await adapter.set(STORAGE_KEY, clean, serialized);
         return true;
     } catch (err) {
         console.error("Failed to save tasks to storage:", err);
         return false;
     }
+}
+
+function getLastSerialized() {
+    return lastSerialized;
 }
 
 async function exportData(data = memoryData) {
@@ -443,12 +465,13 @@ function onExternalChange(callback) {
     });
 }
 
-export { sanitizePlan };
+export { sanitizePlan, normalizeQuickLinkUrl, adapter as storageAdapter };
 
 export const Storage = Object.freeze({
     load,
     save,
     exportData,
     importData,
-    onExternalChange
+    onExternalChange,
+    getLastSerialized
 });

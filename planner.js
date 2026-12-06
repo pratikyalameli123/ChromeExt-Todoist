@@ -12,7 +12,14 @@ import {
     escapeHtml
 } from "./dates.js";
 import { parseQuickAdd } from "./parser.js";
-import { buildPlannerPrompt, parsePlannerImport } from "./planner-import.js";
+
+let plannerImportPromise = null;
+function loadPlannerImport() {
+    if (!plannerImportPromise) {
+        plannerImportPromise = import("./planner-import.js");
+    }
+    return plannerImportPromise;
+}
 
 export function createPlannerModule(ctx) {
     const { state, dom } = ctx;
@@ -427,8 +434,8 @@ export function createPlannerModule(ctx) {
                     type="date"
                     data-step-field="fromDate"
                     aria-label="From date"
-                    min="${todayKey}"
-                    value="${safeFrom}"
+                    min="${escapeHtml(todayKey)}"
+                    value="${escapeHtml(safeFrom)}"
                   >
                 </div>
                 <div class="step-date-cell">
@@ -438,8 +445,8 @@ export function createPlannerModule(ctx) {
                     type="date"
                     data-step-field="toDate"
                     aria-label="To date"
-                    min="${safeFrom}"
-                    value="${safeTo}"
+                    min="${escapeHtml(safeFrom)}"
+                    value="${escapeHtml(safeTo)}"
                   >
                 </div>
                 <select class="field-pill" data-step-field="priority" aria-label="Priority">
@@ -585,7 +592,7 @@ export function createPlannerModule(ctx) {
         return Array.from(candidates).filter((el) => el.offsetParent !== null);
     }
 
-    function openImportModal() {
+    async function openImportModal() {
         if (!dom.importPlanModalBackdrop) return;
         clearTimeout(importCloseTimer);
         importCloseTimer = null;
@@ -594,7 +601,7 @@ export function createPlannerModule(ctx) {
             ? document.activeElement
             : dom.importPlanBtn;
         pendingImportResult = null;
-        dom.importPlanPromptPreview.value = buildPlannerPrompt();
+        dom.importPlanPromptPreview.value = "";
         dom.importPlanJsonInput.value = "";
         dom.importPlanFileInput.value = "";
         dom.importPlanFileName.textContent = "";
@@ -610,6 +617,9 @@ export function createPlannerModule(ctx) {
             void dom.importPlanModalBackdrop.offsetWidth;
         }
         dom.importPlanModalBackdrop.classList.add("is-open");
+        const { buildPlannerPrompt } = await loadPlannerImport();
+        if (!isImportModalOpen()) return;
+        dom.importPlanPromptPreview.value = buildPlannerPrompt();
         if (dom.importPlanCopyPromptBtn) {
             dom.importPlanCopyPromptBtn.focus();
         }
@@ -751,6 +761,7 @@ export function createPlannerModule(ctx) {
             });
 
             dom.importPlanCopyPromptBtn.addEventListener("click", async () => {
+                const { buildPlannerPrompt } = await loadPlannerImport();
                 const promptText = buildPlannerPrompt();
                 dom.importPlanPromptPreview.value = promptText;
                 try {
@@ -800,7 +811,8 @@ export function createPlannerModule(ctx) {
                 }
             });
 
-            dom.importPlanSubmitBtn.addEventListener("click", () => {
+            dom.importPlanSubmitBtn.addEventListener("click", async () => {
+                const { parsePlannerImport } = await loadPlannerImport();
                 const result = parsePlannerImport(dom.importPlanJsonInput.value);
                 if (!result.ok) {
                     showImportError(result.error);

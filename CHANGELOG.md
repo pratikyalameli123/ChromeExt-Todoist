@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 
 ## Unreleased
 
+### Fixed & Improved
+- **Security & Escaping**: Escaped interpolated metadata in `calendar.js` and `tasks.js` (focus header counts, date badges, date ranges, Pomodoro counts, and checklist counts); tightened `normalizeQuickLinkUrl` in `storage.js` to reject non-`http(s):` URLs (`javascript:`, `data:`, `file:`, `vbscript:`) and ASCII control characters.
+- **Manifest Permissions**: Removed unused `"tabs"` permission from `manifest.json` while keeping `"storage"` and Supabase `host_permissions`.
+- **Single Storage & Keys Path**: Exported `storageAdapter` from `storage.js` for reuse in `sync.js`, removed per-save `setTimeout` write-tracking timers in favor of monotonic write counters and cached serialized JSON, and centralized `localStorage` key constants in `keys.js`.
+- **Resilient Pomodoro Timer**: Switched countdown calculation to an `endTimeMs` target against `Date.now()`, enforced a single active interval cleared on every pause/stop/skip/completion transition, and persisted timer state across page reloads.
+- **Sync Throttling & Payload Deduplication**: Throttled window `focus`, `online`, and `visibilitychange` cloud pulls to once every 30 seconds and skipped Supabase pushes when the payload hash matches the last pushed state.
+- **Fonts, CSS & Service Worker Assets**: Removed unused `google-sans-*.woff2` files and dead CSS classes (`.utility-group`, `.composer-footer`, `.subtasks-box`, `.sync-section-head`, `.sync-section-title`), bumped cache version to `v13`, and listed every active app/font/icon asset in `sw.js`.
+
+### Performance
+- **Lazy-Loaded Non-Critical Modules**: Dynamically loaded `planner.js`, `planner-import.js`, `cmd-palette.js`, `settings-modal.js`, and `sync.js` (only when signed in or when opening Sync settings) via `import()`.
+- **Preloaded First-Paint Font & Smart SW Caching**: Preloaded `fonts/inter-400.woff2`, enabled cache-first serving in `sw.js` for versioned static assets/fonts/icons and stale-while-revalidate for shell modules (never caching Supabase responses).
+- **Incremental DOM & Render Caching**: Added single-row task DOM updates (`replaceTaskRow`), cached month repeat expansion maps in `tasks.js`, cached search matches, skipped redundant `calendar.js` rebuilds via `markDirty()`, updated only countdown text in the Pomodoro bar, and aligned greeting updates to minute boundaries.
+
 ### Added
 - **Empty-State Tips & Onboarding Hint (v11)**: Added rotating productivity tips on empty future/today lists and a dismissible first-run quick-start hint (`storage.js` v11 migration).
 - **Search Filters**: Added search filter controls for tag, priority, done/active status, and date range (`From` → `To`) when searching.

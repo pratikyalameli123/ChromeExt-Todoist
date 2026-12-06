@@ -3,51 +3,22 @@
    Optional Supabase Cloud Sync (Works Identically in MV3 Extension & Web App)
    ========================================================================== */
 
+import { Storage, storageAdapter } from "./storage.js";
+
 const SUPABASE_URL = "https://guqxxjtljodtbvmegizg.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_hqE8CojYTDw_0vquuoV3vg_BSuCeBU2";
 const TABLE_NAME = "user_todos";
 const SESSION_KEY = "minimalist_todo_sync_session_v1";
 const META_KEY = "minimalist_todo_sync_meta_v1";
+const FOCUS_SYNC_COOLDOWN_MS = 30000;
 
-function hasChromeStorage() {
-    return typeof chrome !== "undefined" && Boolean(chrome.storage && chrome.storage.local);
-}
-
-async function kvGet(key) {
-    try {
-        if (hasChromeStorage()) {
-            const res = await chrome.storage.local.get(key);
-            return res && Object.prototype.hasOwnProperty.call(res, key) ? res[key] : null;
-        }
-        const raw = localStorage.getItem(key);
-        return raw ? JSON.parse(raw) : null;
-    } catch (_) {
-        return null;
+function computePayloadHash(serialized) {
+    let hash = 2166136261;
+    for (let i = 0; i < serialized.length; i++) {
+        hash ^= serialized.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
     }
-}
-
-async function kvSet(key, value) {
-    try {
-        if (hasChromeStorage()) {
-            await chrome.storage.local.set({ [key]: value });
-            return;
-        }
-        localStorage.setItem(key, JSON.stringify(value));
-    } catch (_) {
-        // Ignore storage quota errors
-    }
-}
-
-async function kvRemove(key) {
-    try {
-        if (hasChromeStorage()) {
-            await chrome.storage.local.remove(key);
-            return;
-        }
-        localStorage.removeItem(key);
-    } catch (_) {
-        // Ignore
-    }
+    return `${(hash >>> 0).toString(16)}:${serialized.length}`;
 }
 
 function hasUserContent(data) {
@@ -61,7 +32,7 @@ function hasUserContent(data) {
 
 export function createSyncModule(hooks = {}) {
     let session = null;
-    let meta = { localUpdatedAt: 0, lastSyncedAt: "", pendingPush: false };
+    let meta = { localUpdatedAt: 0, lastSyncedAt: "", pendingPush: false, lastPushedHash: "" };
     let refreshPromise = null;
     let syncPromise = null;
     let pushTimer = null;
@@ -75,13 +46,17 @@ export function createSyncModule(hooks = {}) {
     }
 
     async function loadMetaAndSession() {
-        const [savedSession, savedMeta] = await Promise.all([kvGet(SESSION_KEY), kvGet(META_KEY)]);
+        const [savedSession, savedMeta] = await Promise.all([
+            storageAdapter.get(SESSION_KEY),
+            storageAdapter.get(META_KEY)
+        ]);
         session = savedSession && typeof savedSession === "object" ? savedSession : null;
         if (savedMeta && typeof savedMeta === "object") {
             meta = {
                 localUpdatedAt: Number(savedMeta.localUpdatedAt) || 0,
                 lastSyncedAt: typeof savedMeta.lastSyncedAt === "string" ? savedMeta.lastSyncedAt : "",
-                pendingPush: Boolean(savedMeta.pendingPush)
+                pendingPush: Boolean(savedMeta.pendingPush),
+                lastPushedHash: typeof savedMeta.lastPushedHash === "string" ? savedMeta.lastPushedHash : ""
             };
         }
     }
@@ -89,15 +64,15 @@ export function createSyncModule(hooks = {}) {
     async function persistSession(nextSession) {
         session = nextSession;
         if (nextSession) {
-            await kvSet(SESSION_KEY, nextSession);
+            await storageAdapter.set(SESSION_KEY, nextSession);
         } else {
-            await kvRemove(SESSION_KEY);
+            await storageAdapter.remove(SESSION_KEY);
         }
     }
 
     async function persistMeta(patch) {
         meta = { ...meta, ...patch };
-        await kvSet(META_KEY, meta);
+        await storageAdapter.set(META_KEY, meta);
     }
 
     function normalizeSessionPayload(raw) {
@@ -236,6 +211,8 @@ export function createSyncModule(hooks = {}) {
                 }
 
                 const localData = typeof hooks.getLocalData === "function" ? hooks.getLocalData() : null;
+                const localSerialized = Storage.getLastSerialized() || JSON.stringify(localData || {});
+                const localHash = computePayloadHash(localSerialized);
                 const remoteMs = remoteRow && remoteRow.updated_at ? Date.parse(remoteRow.updated_at) : 0;
                 const lastSyncedMs = meta.lastSyncedAt ? Date.parse(meta.lastSyncedAt) : 0;
                 const localMs = meta.localUpdatedAt || 0;
@@ -247,7 +224,8 @@ export function createSyncModule(hooks = {}) {
                     await persistMeta({
                         localUpdatedAt: Date.parse(saved.updated_at) || Date.now(),
                         lastSyncedAt: saved.updated_at || iso,
-                        pendingPush: false
+                        pendingPush: false,
+                        lastPushedHash: localHash
                     });
                     statusMessage = "Synced just now";
                     notifyStateChange();
@@ -258,12 +236,19 @@ export function createSyncModule(hooks = {}) {
                     || (meta.pendingPush && (remoteMs <= lastSyncedMs || localMs >= remoteMs));
 
                 if (shouldPush) {
+                    if (!forcePush && meta.lastPushedHash && meta.lastPushedHash === localHash) {
+                        await persistMeta({ pendingPush: false });
+                        statusMessage = "Up to date";
+                        notifyStateChange();
+                        return { ok: true, action: "noop" };
+                    }
                     const iso = new Date(Math.max(localMs || Date.now(), remoteMs + 1)).toISOString();
                     const saved = await upsertRemoteRow(token, userId, localData, iso);
                     await persistMeta({
                         localUpdatedAt: Date.parse(saved.updated_at) || Date.now(),
                         lastSyncedAt: saved.updated_at || iso,
-                        pendingPush: false
+                        pendingPush: false,
+                        lastPushedHash: localHash
                     });
                     statusMessage = "Synced just now";
                     notifyStateChange();
@@ -276,10 +261,12 @@ export function createSyncModule(hooks = {}) {
                     if (typeof hooks.applyRemoteData === "function" && remoteRow.data) {
                         await hooks.applyRemoteData(remoteRow.data);
                     }
+                    const syncedSerialized = Storage.getLastSerialized() || JSON.stringify(remoteRow.data || {});
                     await persistMeta({
                         localUpdatedAt: remoteMs || Date.now(),
                         lastSyncedAt: remoteRow.updated_at,
-                        pendingPush: false
+                        pendingPush: false,
+                        lastPushedHash: computePayloadHash(syncedSerialized)
                     });
                     statusMessage = "Updated from cloud";
                     notifyStateChange();
@@ -378,7 +365,7 @@ export function createSyncModule(hooks = {}) {
     function syncOnFocus() {
         if (!session || !session.user) return;
         const now = Date.now();
-        if (now - lastFocusSyncAt < 10000) return;
+        if (now - lastFocusSyncAt < FOCUS_SYNC_COOLDOWN_MS) return;
         lastFocusSyncAt = now;
         syncNow();
     }
