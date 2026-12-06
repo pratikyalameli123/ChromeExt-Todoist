@@ -7,9 +7,10 @@ import { Storage, storageAdapter } from "./storage.js";
 
 const SUPABASE_URL = "https://guqxxjtljodtbvmegizg.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_hqE8CojYTDw_0vquuoV3vg_BSuCeBU2";
+const APP_KEYS = globalThis.__MINIMALIST_TODO_KEYS__ || {};
 const TABLE_NAME = "user_todos";
-const SESSION_KEY = "minimalist_todo_sync_session_v1";
-const META_KEY = "minimalist_todo_sync_meta_v1";
+const SESSION_KEY = APP_KEYS.SYNC_SESSION || "minimalist_todo_sync_session_v1";
+const META_KEY = APP_KEYS.SYNC_META || "minimalist_todo_sync_meta_v1";
 const FOCUS_SYNC_COOLDOWN_MS = 30000;
 
 function computePayloadHash(serialized) {
@@ -35,6 +36,7 @@ export function createSyncModule(hooks = {}) {
     let meta = { localUpdatedAt: 0, lastSyncedAt: "", pendingPush: false, lastPushedHash: "" };
     let refreshPromise = null;
     let syncPromise = null;
+    let initLoadPromise = null;
     let pushTimer = null;
     let lastFocusSyncAt = 0;
     let statusMessage = "";
@@ -46,19 +48,25 @@ export function createSyncModule(hooks = {}) {
     }
 
     async function loadMetaAndSession() {
-        const [savedSession, savedMeta] = await Promise.all([
-            storageAdapter.get(SESSION_KEY),
-            storageAdapter.get(META_KEY)
-        ]);
-        session = savedSession && typeof savedSession === "object" ? savedSession : null;
-        if (savedMeta && typeof savedMeta === "object") {
-            meta = {
-                localUpdatedAt: Number(savedMeta.localUpdatedAt) || 0,
-                lastSyncedAt: typeof savedMeta.lastSyncedAt === "string" ? savedMeta.lastSyncedAt : "",
-                pendingPush: Boolean(savedMeta.pendingPush),
-                lastPushedHash: typeof savedMeta.lastPushedHash === "string" ? savedMeta.lastPushedHash : ""
-            };
-        }
+        if (initLoadPromise) return initLoadPromise;
+        initLoadPromise = (async () => {
+            const [savedSession, savedMeta] = await Promise.all([
+                storageAdapter.get(SESSION_KEY),
+                storageAdapter.get(META_KEY)
+            ]);
+            if (!session) {
+                session = savedSession && typeof savedSession === "object" ? savedSession : null;
+            }
+            if (savedMeta && typeof savedMeta === "object" && !meta.pendingPush) {
+                meta = {
+                    localUpdatedAt: Number(savedMeta.localUpdatedAt) || 0,
+                    lastSyncedAt: typeof savedMeta.lastSyncedAt === "string" ? savedMeta.lastSyncedAt : "",
+                    pendingPush: Boolean(savedMeta.pendingPush),
+                    lastPushedHash: typeof savedMeta.lastPushedHash === "string" ? savedMeta.lastPushedHash : ""
+                };
+            }
+        })();
+        return initLoadPromise;
     }
 
     async function persistSession(nextSession) {
@@ -155,19 +163,24 @@ export function createSyncModule(hooks = {}) {
 
     async function upsertRemoteRow(token, userId, data, isoTimestamp) {
         const url = `${SUPABASE_URL}/rest/v1/${TABLE_NAME}?on_conflict=user_id`;
+        const bodyStr = JSON.stringify({
+            user_id: userId,
+            data,
+            updated_at: isoTimestamp
+        });
+        const useKeepalive = typeof document !== "undefined"
+            && document.visibilityState === "hidden"
+            && bodyStr.length < 60000;
         const resp = await fetch(url, {
             method: "POST",
+            keepalive: useKeepalive,
             headers: {
                 "Content-Type": "application/json",
                 apikey: SUPABASE_ANON_KEY,
                 Authorization: `Bearer ${token}`,
                 Prefer: "resolution=merge-duplicates,return=representation"
             },
-            body: JSON.stringify({
-                user_id: userId,
-                data,
-                updated_at: isoTimestamp
-            })
+            body: bodyStr
         });
         if (!resp.ok) {
             const errText = await resp.text().catch(() => "");
@@ -178,6 +191,7 @@ export function createSyncModule(hooks = {}) {
     }
 
     async function syncNow({ forcePush = false } = {}) {
+        await loadMetaAndSession();
         if (!session || !session.user) return { ok: false, action: "signed_out" };
         if (typeof navigator !== "undefined" && navigator.onLine === false) {
             statusMessage = "Offline — changes saved locally.";
@@ -358,8 +372,9 @@ export function createSyncModule(hooks = {}) {
         await loadMetaAndSession();
         notifyStateChange();
         if (session && session.user) {
-            syncNow();
+            return syncNow();
         }
+        return { ok: true, action: "signed_out" };
     }
 
     function syncOnFocus() {

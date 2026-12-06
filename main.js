@@ -11,7 +11,9 @@ import { createCalendarModule } from "./calendar.js";
 const APP_KEYS = globalThis.__MINIMALIST_TODO_KEYS__ || {
     THEME: "minimalist_todo_theme_v1",
     ACCENT: "minimalist_todo_accent_v1",
-    POMO: "minimalist_todo_pomo_v1"
+    POMO: "minimalist_todo_pomo_v1",
+    SYNC_SESSION: "minimalist_todo_sync_session_v1",
+    SYNC_META: "minimalist_todo_sync_meta_v1"
 };
 
 const initialToday = getTodayKey();
@@ -408,9 +410,19 @@ function bindSyncModalControls(mod) {
                 dom.syncSignInBtn.textContent = "Signing in...";
             }
             try {
-                await mod.signIn(dom.syncEmailInput.value, dom.syncPasswordInput.value);
+                const syncRes = await mod.signIn(dom.syncEmailInput.value, dom.syncPasswordInput.value);
                 if (dom.syncPasswordInput) dom.syncPasswordInput.value = "";
-                showToast("Signed in — cloud sync active.");
+                if (syncRes && syncRes.ok) {
+                    showToast(syncRes.action === "pulled" ? "Signed in — updated from cloud." : "Signed in — cloud sync active.");
+                } else if (syncRes && syncRes.error) {
+                    if (dom.syncError) {
+                        dom.syncError.textContent = syncRes.error;
+                        dom.syncError.hidden = false;
+                    }
+                    showToast(syncRes.error);
+                } else {
+                    showToast("Signed in — cloud sync active.");
+                }
             } catch (err) {
                 if (dom.syncError) {
                     dom.syncError.textContent = err && err.message ? err.message : "Sign-in failed.";
@@ -457,7 +469,7 @@ function ensureSyncMod() {
             });
             bindSyncModalControls(mod);
             syncMod = mod;
-            mod.init();
+            syncMod.bootSyncPromise = mod.init();
             return mod;
         });
     }
@@ -610,14 +622,27 @@ function syncPlansIntoDataset() {
     ExtensionBridge.updateBadge();
 }
 
-function scheduleSave() {
+function notifySyncDirty() {
+    if (syncMod) {
+        syncMod.markLocalDirty();
+    } else if (syncModPromise) {
+        syncModPromise.then((mod) => mod.markLocalDirty()).catch(() => {});
+    }
+}
+
+let bootRolloverPending = false;
+
+function scheduleSave(options = null) {
+    if (!options || !options.isBootRollover) {
+        bootRolloverPending = false;
+    }
     syncPlansIntoDataset();
     tasksMod.markDirty();
     clearTimeout(state.saveTimer);
     state.saveTimer = setTimeout(async () => {
         state.saveTimer = null;
         const ok = await Storage.save(state.data);
-        if (ok && syncMod) syncMod.markLocalDirty();
+        if (ok && !bootRolloverPending) notifySyncDirty();
     }, 300);
 }
 
@@ -627,7 +652,7 @@ async function flushSaveNow() {
     clearTimeout(state.saveTimer);
     state.saveTimer = null;
     const ok = await Storage.save(state.data);
-    if (ok && syncMod) syncMod.markLocalDirty();
+    if (ok) notifySyncDirty();
     return ok;
 }
 
@@ -1623,6 +1648,18 @@ function bindEvents() {
         }
     });
 
+    function triggerFocusSync() {
+        if (syncMod) {
+            syncMod.syncOnFocus();
+            return;
+        }
+        storageAdapter.get(APP_KEYS.SYNC_SESSION).then((auth) => {
+            if (auth && (auth.access_token || auth.refresh_token)) {
+                ensureSyncMod();
+            }
+        }).catch(() => {});
+    }
+
     /* Flush pending writes when tab hides, and pull cloud updates when returning */
     document.addEventListener("visibilitychange", async () => {
         if (document.visibilityState === "hidden") {
@@ -1631,17 +1668,13 @@ function bindEvents() {
             }
             if (syncMod) syncMod.flushPushNow();
         } else if (document.visibilityState === "visible") {
-            if (syncMod) syncMod.syncOnFocus();
+            triggerFocusSync();
         }
     });
 
-    window.addEventListener("focus", () => {
-        if (syncMod) syncMod.syncOnFocus();
-    });
+    window.addEventListener("focus", triggerFocusSync);
 
-    window.addEventListener("online", () => {
-        if (syncMod) syncMod.syncOnFocus();
-    });
+    window.addEventListener("online", triggerFocusSync);
 
     window.addEventListener("pagehide", () => {
         if (state.saveTimer) {
@@ -1696,6 +1729,10 @@ async function init() {
     ExtensionBridge.initSaveTabAction();
     applySettings();
     const rollover = tasksMod.rolloverUnfinishedPastTasks(initialToday);
+    if (rollover.length > 0) {
+        bootRolloverPending = true;
+        scheduleSave({ isBootRollover: true });
+    }
     updateGreetingAndDate();
     updateNavBadge();
     ExtensionBridge.updateBadge();
@@ -1706,11 +1743,23 @@ async function init() {
     bindEvents();
     bindExternalSync();
 
-    storageAdapter.get("minimalist_todo_auth_v1").then((auth) => {
+    storageAdapter.get(APP_KEYS.SYNC_SESSION).then(async (auth) => {
         if (auth && (auth.access_token || auth.refresh_token)) {
-            ensureSyncMod();
+            const mod = await ensureSyncMod();
+            await mod.bootSyncPromise;
+            if (bootRolloverPending) {
+                const postRollover = tasksMod.rolloverUnfinishedPastTasks(getTodayKey());
+                bootRolloverPending = false;
+                if (postRollover.length > 0) {
+                    scheduleSave();
+                }
+            }
+        } else {
+            bootRolloverPending = false;
         }
-    }).catch(() => {});
+    }).catch(() => {
+        bootRolloverPending = false;
+    });
 
     if (!ExtensionBridge.isExtensionContext() && "serviceWorker" in navigator) {
         navigator.serviceWorker.register("./sw.js").catch(() => {});
