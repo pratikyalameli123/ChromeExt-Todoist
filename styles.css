@@ -511,7 +511,7 @@ textarea:focus-visible {
 .workspace {
     flex: 1;
     display: grid;
-    grid-template-columns: minmax(0, 65fr) minmax(320px, 35fr);
+    grid-template-columns: minmax(0, 58fr) minmax(400px, 42fr);
     gap: var(--space-5);
     align-items: start;
 }
@@ -1500,7 +1500,8 @@ textarea:focus-visible {
     width: 100%;
     aspect-ratio: 1;
     min-height: 40px;
-    max-height: 54px;
+    max-height: 60px;
+    margin: 0 auto;
     border-radius: 999px;
     display: inline-flex;
     flex-direction: column;
