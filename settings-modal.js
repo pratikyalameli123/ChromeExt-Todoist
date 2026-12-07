@@ -17,8 +17,6 @@ export function createSettingsModalModule(ctx) {
         if (dom.settingWeekStart) dom.settingWeekStart.value = String(s.weekStart === 1 ? 1 : 0);
         if (dom.settingClockFormat) dom.settingClockFormat.value = s.clock24h ? "24" : "12";
         if (dom.settingDefaultPriority) dom.settingDefaultPriority.value = s.defaultPriority || "medium";
-        if (dom.settingPomoWork) dom.settingPomoWork.value = String(s.pomoWorkMinutes || 25);
-        if (dom.settingPomoBreak) dom.settingPomoBreak.value = String(s.pomoBreakMinutes || 5);
     }
 
     function openSettingsModal() {
@@ -68,22 +66,6 @@ export function createSettingsModalModule(ctx) {
         if (dom.settingDefaultPriority) {
             dom.settingDefaultPriority.addEventListener("change", () => {
                 state.data.settings.defaultPriority = dom.settingDefaultPriority.value;
-                ctx.scheduleSave();
-            });
-        }
-        if (dom.settingPomoWork) {
-            dom.settingPomoWork.addEventListener("change", () => {
-                const val = Math.max(1, Math.min(120, Math.floor(Number(dom.settingPomoWork.value) || 25)));
-                dom.settingPomoWork.value = String(val);
-                state.data.settings.pomoWorkMinutes = val;
-                ctx.scheduleSave();
-            });
-        }
-        if (dom.settingPomoBreak) {
-            dom.settingPomoBreak.addEventListener("change", () => {
-                const val = Math.max(1, Math.min(60, Math.floor(Number(dom.settingPomoBreak.value) || 5)));
-                dom.settingPomoBreak.value = String(val);
-                state.data.settings.pomoBreakMinutes = val;
                 ctx.scheduleSave();
             });
         }

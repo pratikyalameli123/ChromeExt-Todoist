@@ -11,7 +11,6 @@ import { createCalendarModule } from "./calendar.js";
 const APP_KEYS = globalThis.__MINIMALIST_TODO_KEYS__ || {
     THEME: "minimalist_todo_theme_v1",
     ACCENT: "minimalist_todo_accent_v1",
-    POMO: "minimalist_todo_pomo_v1",
     SYNC_SESSION: "minimalist_todo_sync_session_v1",
     SYNC_META: "minimalist_todo_sync_meta_v1"
 };
@@ -54,10 +53,6 @@ const dom = {
     navPlansBadge: document.getElementById("nav-plans-badge"),
     mobileSearchBtn: document.getElementById("mobile-search-btn"),
     searchBox: document.getElementById("search-box"),
-    mobileMenuBtn: document.getElementById("mobile-menu-btn"),
-    mobileNavDropdown: document.getElementById("mobile-nav-dropdown"),
-    mobileNavPlansBadge: document.getElementById("mobile-nav-plans-badge"),
-    mobileMenuSettingsBtn: document.getElementById("mobile-menu-settings-btn"),
     templatesSummaryLabel: document.getElementById("templates-summary-label"),
     tasksView: document.getElementById("tasks-view"),
     plannerView: document.getElementById("planner-view"),
@@ -106,13 +101,6 @@ const dom = {
     overdueMoveBtn: document.getElementById("overdue-move-btn"),
     onboardingHint: document.getElementById("onboarding-hint"),
     onboardingDismissBtn: document.getElementById("onboarding-dismiss-btn"),
-    pomoBar: document.getElementById("pomo-bar"),
-    pomoPhase: document.getElementById("pomo-phase"),
-    pomoTaskTitle: document.getElementById("pomo-task-title"),
-    pomoDisplay: document.getElementById("pomo-display"),
-    pomoToggleBtn: document.getElementById("pomo-toggle-btn"),
-    pomoSkipBtn: document.getElementById("pomo-skip-btn"),
-    pomoStopBtn: document.getElementById("pomo-stop-btn"),
     moveUnfinishedBtn: document.getElementById("move-unfinished-btn"),
     moveUnfinishedLabel: document.getElementById("move-unfinished-label"),
 
@@ -183,8 +171,6 @@ const dom = {
     settingWeekStart: document.getElementById("setting-week-start"),
     settingClockFormat: document.getElementById("setting-clock-format"),
     settingDefaultPriority: document.getElementById("setting-default-priority"),
-    settingPomoWork: document.getElementById("setting-pomo-work"),
-    settingPomoBreak: document.getElementById("setting-pomo-break"),
     quickLinksList: document.getElementById("quick-links-list"),
     quickLinksAddBtn: document.getElementById("quick-links-add-btn"),
     quickLinksEditBtn: document.getElementById("quick-links-edit-btn"),
@@ -237,8 +223,7 @@ const ctx = {
     calculateCompletionStreak: (...args) => tasksMod.calculateCompletionStreak(...args),
     calculateBestStreak: (...args) => tasksMod.calculateBestStreak(...args),
     updateCalendarDayIndicator: (...args) => calendarMod.updateCalendarDayIndicator(...args),
-    renderCalendar: (...args) => calendarMod.renderCalendar(...args),
-    startPomodoro: (...args) => startPomodoro(...args)
+    renderCalendar: (...args) => calendarMod.renderCalendar(...args)
 };
 
 const tasksMod = createTasksModule(ctx);
@@ -255,67 +240,10 @@ let settingsModPromise = null;
 
 function updateNavBadge() {
     const count = Array.isArray(state.plans) ? state.plans.length : 0;
-    for (const badge of [dom.navPlansBadge, dom.mobileNavPlansBadge]) {
-        if (!badge) continue;
-        badge.textContent = String(count);
-        badge.hidden = count === 0;
+    if (dom.navPlansBadge) {
+        dom.navPlansBadge.textContent = String(count);
+        dom.navPlansBadge.hidden = count === 0;
     }
-}
-
-let mobileMenuCloseTimer = null;
-
-function prefersReducedMotion() {
-    return typeof window !== "undefined"
-        && typeof window.matchMedia === "function"
-        && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-}
-
-function isMobileMenuOpen() {
-    return Boolean(
-        dom.mobileNavDropdown
-        && !dom.mobileNavDropdown.hidden
-        && dom.mobileNavDropdown.getAttribute("aria-hidden") !== "true"
-    );
-}
-
-function openMobileMenu() {
-    if (!dom.mobileNavDropdown || !dom.mobileMenuBtn) return;
-    clearTimeout(mobileMenuCloseTimer);
-    mobileMenuCloseTimer = null;
-    dom.mobileNavDropdown.hidden = false;
-    dom.mobileNavDropdown.setAttribute("aria-hidden", "false");
-    dom.mobileMenuBtn.setAttribute("aria-expanded", "true");
-    if (!prefersReducedMotion()) {
-        void dom.mobileNavDropdown.offsetWidth;
-    }
-    dom.mobileNavDropdown.classList.add("is-open");
-}
-
-function closeMobileMenu(options = {}) {
-    const returnFocus = Boolean(options && options.returnFocus);
-    if (!dom.mobileNavDropdown || !dom.mobileMenuBtn) return;
-    const wasOpen = !dom.mobileNavDropdown.hidden;
-    dom.mobileNavDropdown.classList.remove("is-open");
-    dom.mobileNavDropdown.setAttribute("aria-hidden", "true");
-    dom.mobileMenuBtn.setAttribute("aria-expanded", "false");
-    if (returnFocus && wasOpen) {
-        dom.mobileMenuBtn.focus();
-    }
-    if (!wasOpen) {
-        dom.mobileNavDropdown.hidden = true;
-        return;
-    }
-    if (prefersReducedMotion()) {
-        dom.mobileNavDropdown.hidden = true;
-        return;
-    }
-    clearTimeout(mobileMenuCloseTimer);
-    mobileMenuCloseTimer = setTimeout(() => {
-        if (dom.mobileNavDropdown.getAttribute("aria-hidden") === "true") {
-            dom.mobileNavDropdown.hidden = true;
-        }
-        mobileMenuCloseTimer = null;
-    }, 150);
 }
 
 function renderPlannerSkeleton() {
@@ -778,271 +706,6 @@ function showToast(message, undoCallback = null) {
     }, 4500);
 }
 
-/* -------------------- Pomodoro Focus Timer -------------------- */
-
-const BASE_DOC_TITLE = document.title;
-const pomo = {
-    taskId: null,
-    originDate: "",
-    taskTitle: "",
-    phase: "focus",
-    remainingSec: 25 * 60,
-    endTimeMs: 0,
-    running: false,
-    timerId: null
-};
-let lastPomoDisplayStr = "";
-let lastPomoDocTitle = "";
-
-function clearPomoInterval() {
-    if (pomo.timerId !== null) {
-        clearInterval(pomo.timerId);
-        pomo.timerId = null;
-    }
-}
-
-function startPomoInterval() {
-    clearPomoInterval();
-    pomo.timerId = setInterval(tickPomodoro, 1000);
-}
-
-function computePomoRemainingSec(endTimeMs) {
-    return Math.max(0, Math.ceil((endTimeMs - Date.now()) / 1000));
-}
-
-function persistPomoState() {
-    try {
-        if (!pomo.taskId) {
-            localStorage.removeItem(APP_KEYS.POMO);
-            return;
-        }
-        localStorage.setItem(
-            APP_KEYS.POMO,
-            JSON.stringify({
-                taskId: pomo.taskId,
-                originDate: pomo.originDate,
-                taskTitle: pomo.taskTitle,
-                phase: pomo.phase,
-                remainingSec: pomo.remainingSec,
-                endTimeMs: pomo.endTimeMs,
-                running: pomo.running
-            })
-        );
-    } catch (_) {
-        // Ignore storage errors
-    }
-}
-
-function getPomoDurations() {
-    const s = state.data.settings || {};
-    const work = Number.isFinite(Number(s.pomoWorkMinutes)) && Number(s.pomoWorkMinutes) >= 1 ? Number(s.pomoWorkMinutes) : 25;
-    const brk = Number.isFinite(Number(s.pomoBreakMinutes)) && Number(s.pomoBreakMinutes) >= 1 ? Number(s.pomoBreakMinutes) : 5;
-    return { workSec: work * 60, breakSec: brk * 60 };
-}
-
-function playPomoChime() {
-    try {
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const audio = new AudioCtx();
-        const now = audio.currentTime;
-        [523.25, 659.25].forEach((freq, i) => {
-            const osc = audio.createOscillator();
-            const gain = audio.createGain();
-            osc.type = "sine";
-            osc.frequency.value = freq;
-            gain.gain.setValueAtTime(0.08, now + i * 0.14);
-            gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.14 + 0.35);
-            osc.connect(gain);
-            gain.connect(audio.destination);
-            osc.start(now + i * 0.14);
-            osc.stop(now + i * 0.14 + 0.36);
-        });
-    } catch (_) {
-        // Ignore audio restrictions
-    }
-}
-
-function formatCountdown(sec) {
-    const safeSec = Math.max(0, Math.floor(sec));
-    const m = Math.floor(safeSec / 60);
-    const s = safeSec % 60;
-    return `${m < 10 ? "0" : ""}${m}:${s < 10 ? "0" : ""}${s}`;
-}
-
-function updatePomoCountdownDisplay() {
-    if (!pomo.taskId || !dom.pomoDisplay) return;
-    const timeStr = formatCountdown(pomo.remainingSec);
-    if (timeStr !== lastPomoDisplayStr) {
-        dom.pomoDisplay.textContent = timeStr;
-        lastPomoDisplayStr = timeStr;
-    }
-    const nextTitle = pomo.running
-        ? `${timeStr} · ${pomo.phase === "focus" ? "Focus" : "Break"}`
-        : BASE_DOC_TITLE;
-    if (nextTitle !== lastPomoDocTitle) {
-        document.title = nextTitle;
-        lastPomoDocTitle = nextTitle;
-    }
-}
-
-function renderPomoBar() {
-    if (!dom.pomoBar) return;
-    if (!pomo.taskId) {
-        dom.pomoBar.hidden = true;
-        lastPomoDisplayStr = "";
-        if (lastPomoDocTitle !== BASE_DOC_TITLE) {
-            document.title = BASE_DOC_TITLE;
-            lastPomoDocTitle = BASE_DOC_TITLE;
-        }
-        return;
-    }
-    dom.pomoBar.hidden = false;
-    dom.pomoPhase.textContent = pomo.phase === "focus" ? "Focus" : "Break";
-    dom.pomoTaskTitle.textContent = pomo.taskTitle;
-    dom.pomoToggleBtn.textContent = pomo.running ? "Pause" : "Resume";
-    lastPomoDisplayStr = "";
-    updatePomoCountdownDisplay();
-}
-
-function stopPomodoro() {
-    clearPomoInterval();
-    pomo.running = false;
-    pomo.taskId = null;
-    pomo.originDate = "";
-    pomo.taskTitle = "";
-    pomo.endTimeMs = 0;
-    pomo.remainingSec = 0;
-    persistPomoState();
-    renderPomoBar();
-}
-
-function advancePomoPhase(completed) {
-    const { workSec, breakSec } = getPomoDurations();
-    const wasRunning = pomo.running;
-    clearPomoInterval();
-    if (pomo.phase === "focus") {
-        if (completed && pomo.taskId) {
-            tasksMod.incrementTaskPomo(pomo.taskId, pomo.originDate);
-            playPomoChime();
-            showToast(`Completed focus session on "${pomo.taskTitle}". Time for a break.`);
-        }
-        pomo.phase = "break";
-        pomo.remainingSec = breakSec;
-        if (wasRunning) {
-            pomo.endTimeMs = Date.now() + breakSec * 1000;
-            startPomoInterval();
-        } else {
-            pomo.endTimeMs = 0;
-        }
-    } else {
-        if (completed) {
-            playPomoChime();
-            showToast("Break finished. Ready to focus again.");
-        }
-        pomo.phase = "focus";
-        pomo.remainingSec = workSec;
-        pomo.endTimeMs = 0;
-        pomo.running = false;
-    }
-    persistPomoState();
-    renderPomoBar();
-}
-
-function tickPomodoro() {
-    if (!pomo.running || !pomo.endTimeMs) return;
-    const remaining = computePomoRemainingSec(pomo.endTimeMs);
-    if (remaining > 0) {
-        pomo.remainingSec = remaining;
-        updatePomoCountdownDisplay();
-        return;
-    }
-    clearPomoInterval();
-    pomo.remainingSec = 0;
-    pomo.endTimeMs = 0;
-    advancePomoPhase(true);
-}
-
-function startPomodoro(task, originDate) {
-    const { workSec } = getPomoDurations();
-    clearPomoInterval();
-    pomo.taskId = task.id;
-    pomo.originDate = originDate;
-    pomo.taskTitle = task.title;
-    pomo.phase = "focus";
-    pomo.remainingSec = workSec;
-    pomo.endTimeMs = Date.now() + workSec * 1000;
-    pomo.running = true;
-    startPomoInterval();
-    persistPomoState();
-    renderPomoBar();
-}
-
-function togglePomodoroPause() {
-    if (!pomo.taskId) return;
-    if (pomo.running) {
-        pomo.remainingSec = pomo.endTimeMs ? computePomoRemainingSec(pomo.endTimeMs) : pomo.remainingSec;
-        pomo.endTimeMs = 0;
-        pomo.running = false;
-        clearPomoInterval();
-    } else {
-        const secs = Math.max(1, pomo.remainingSec || 1);
-        pomo.remainingSec = secs;
-        pomo.endTimeMs = Date.now() + secs * 1000;
-        pomo.running = true;
-        startPomoInterval();
-    }
-    persistPomoState();
-    renderPomoBar();
-}
-
-function restorePomodoroState() {
-    try {
-        const raw = localStorage.getItem(APP_KEYS.POMO);
-        if (!raw) return;
-        const saved = JSON.parse(raw);
-        if (!saved || !saved.taskId) return;
-        pomo.taskId = String(saved.taskId);
-        pomo.originDate = typeof saved.originDate === "string" ? saved.originDate : "";
-        pomo.taskTitle = typeof saved.taskTitle === "string" ? saved.taskTitle : "";
-        pomo.phase = saved.phase === "break" ? "break" : "focus";
-
-        if (saved.running && Number(saved.endTimeMs) > 0) {
-            const remaining = computePomoRemainingSec(Number(saved.endTimeMs));
-            if (remaining > 0) {
-                pomo.remainingSec = remaining;
-                pomo.endTimeMs = Number(saved.endTimeMs);
-                pomo.running = true;
-                startPomoInterval();
-                renderPomoBar();
-                return;
-            }
-            const { workSec, breakSec } = getPomoDurations();
-            pomo.running = false;
-            pomo.endTimeMs = 0;
-            if (pomo.phase === "focus") {
-                tasksMod.incrementTaskPomo(pomo.taskId, pomo.originDate);
-                pomo.phase = "break";
-                pomo.remainingSec = breakSec;
-            } else {
-                pomo.phase = "focus";
-                pomo.remainingSec = workSec;
-            }
-            persistPomoState();
-            renderPomoBar();
-            return;
-        }
-
-        const savedRem = Math.max(1, Math.floor(Number(saved.remainingSec) || getPomoDurations().workSec));
-        pomo.remainingSec = savedRem;
-        pomo.endTimeMs = 0;
-        pomo.running = false;
-        renderPomoBar();
-    } catch (_) {
-        // Ignore corrupted timer persistence
-    }
-}
-
 /* -------------------- View & Date Navigation -------------------- */
 
 function triggerViewEnterAnimation(el) {
@@ -1073,15 +736,6 @@ async function switchView(viewName) {
         tab.classList.toggle("is-active", active);
         if (active) tab.setAttribute("aria-current", "page");
         else tab.removeAttribute("aria-current");
-    }
-    if (dom.mobileNavDropdown) {
-        for (const tab of dom.mobileNavDropdown.querySelectorAll(".nav-tab")) {
-            const active = tab.dataset.view === state.activeView;
-            tab.classList.toggle("is-active", active);
-            tab.setAttribute("aria-checked", active ? "true" : "false");
-            if (active) tab.setAttribute("aria-current", "page");
-            else tab.removeAttribute("aria-current");
-        }
     }
 
     if (isPlanner) {
@@ -1318,48 +972,8 @@ function bindEvents() {
         });
     }
 
-    if (dom.mobileMenuBtn && dom.mobileNavDropdown) {
-        dom.mobileMenuBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            if (isMobileMenuOpen()) {
-                closeMobileMenu({ returnFocus: true });
-            } else {
-                openMobileMenu();
-            }
-        });
-
-        dom.mobileNavDropdown.addEventListener("click", (e) => {
-            const tab = e.target.closest(".nav-tab");
-            if (tab && tab.dataset.view) {
-                closeMobileMenu({ returnFocus: false });
-                switchView(tab.dataset.view);
-                return;
-            }
-            if (e.target.closest("#mobile-menu-settings-btn")) {
-                closeMobileMenu({ returnFocus: false });
-                openSettingsModal();
-            }
-        });
-
-        document.addEventListener("click", (e) => {
-            if (!isMobileMenuOpen()) return;
-            if (!dom.mobileNavDropdown.contains(e.target) && !dom.mobileMenuBtn.contains(e.target)) {
-                closeMobileMenu({ returnFocus: false });
-            }
-        });
-    }
-
     tasksMod.bindTaskEvents();
     calendarMod.bindCalendarEvents();
-
-    if (dom.pomoToggleBtn) dom.pomoToggleBtn.addEventListener("click", togglePomodoroPause);
-    if (dom.pomoSkipBtn) {
-        dom.pomoSkipBtn.addEventListener("click", () => {
-            if (!pomo.taskId) return;
-            advancePomoPhase(false);
-        });
-    }
-    if (dom.pomoStopBtn) dom.pomoStopBtn.addEventListener("click", stopPomodoro);
 
     if (dom.shortcutsBackdrop) {
         dom.shortcutsBackdrop.addEventListener("click", (e) => {
@@ -1549,10 +1163,6 @@ function bindEvents() {
                 target.isContentEditable);
 
         if (e.key === "Escape") {
-            if (isMobileMenuOpen()) {
-                closeMobileMenu({ returnFocus: true });
-                return;
-            }
             if (plannerMod && typeof plannerMod.isImportModalOpen === "function" && plannerMod.isImportModalOpen()) {
                 plannerMod.closeImportModal();
                 return;
@@ -1739,7 +1349,6 @@ async function init() {
     scheduleGreetingTick();
     calendarMod.renderCalendar();
     tasksMod.renderTaskList();
-    restorePomodoroState();
     bindEvents();
     bindExternalSync();
 

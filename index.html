@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="icons/icon128.png">
     <link rel="manifest" href="app.webmanifest">
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter-400.woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=15">
+    <link rel="stylesheet" href="styles.css?v=16">
     <script src="keys.js"></script>
     <script src="theme.js"></script>
 </head>
@@ -85,17 +85,6 @@
                     </svg>
                 </button>
 
-                <button id="mobile-menu-btn" class="header-icon-btn mobile-only-btn" type="button"
-                    aria-haspopup="true" aria-expanded="false" aria-controls="mobile-nav-dropdown" title="Menu"
-                    aria-label="Open navigation menu">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <line x1="3" y1="6" x2="21" y2="6"></line>
-                        <line x1="3" y1="12" x2="21" y2="12"></line>
-                        <line x1="3" y1="18" x2="21" y2="18"></line>
-                    </svg>
-                </button>
-
                 <button id="settings-btn" class="header-icon-btn topbar-settings-btn" type="button" title="Settings, Theme &amp; Export"
                     aria-label="Open settings, theme, and export tools">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
@@ -103,35 +92,6 @@
                         <circle cx="12" cy="12" r="3"></circle>
                         <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                     </svg>
-                </button>
-            </div>
-
-            <div id="mobile-nav-dropdown" class="mobile-nav-dropdown" role="menu" aria-hidden="true" hidden>
-                <div class="segmented-control dropdown-view-switcher" role="group" aria-label="Switch view">
-                    <button class="segmented-btn nav-tab is-active" type="button" data-view="tasks" aria-current="page" role="menuitemradio" aria-checked="true">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="9 11 12 14 22 4"></polyline>
-                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-                        </svg>
-                        <span>Tasks</span>
-                    </button>
-                    <button class="segmented-btn nav-tab" type="button" data-view="planner" role="menuitemradio" aria-checked="false">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                            <line x1="16" y1="2" x2="16" y2="6"></line>
-                            <line x1="8" y1="2" x2="8" y2="6"></line>
-                            <line x1="3" y1="10" x2="21" y2="10"></line>
-                        </svg>
-                        <span>Planner</span>
-                        <span id="mobile-nav-plans-badge" class="nav-badge" hidden>0</span>
-                    </button>
-                </div>
-                <button id="mobile-menu-settings-btn" class="dropdown-menu-item" type="button" role="menuitem">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="3"></circle>
-                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-                    </svg>
-                    <span>Settings, Theme &amp; Export</span>
                 </button>
             </div>
         </header>
@@ -146,7 +106,7 @@
             <form id="quick-link-form" class="quick-link-form" hidden>
                 <input id="quick-link-label" class="field-pill quick-link-input" type="text" placeholder="Label (e.g. GitHub)" maxlength="32" required>
                 <input id="quick-link-url" class="field-pill quick-link-url-input" type="text" placeholder="https://github.com" required>
-                <button class="btn-solid-sm btn-pomo-sm" type="submit">Add</button>
+                <button class="btn-solid-sm btn-solid-xs" type="submit">Add</button>
                 <button id="quick-link-cancel-btn" class="btn-ghost btn-ghost-xs" type="button">Cancel</button>
             </form>
         </nav>
@@ -166,24 +126,6 @@
                 <div id="onboarding-hint" class="onboarding-hint" role="note" aria-label="Getting started tip" hidden>
                     <span class="onboarding-hint-text">Quick start: press <kbd class="shortcut-key">N</kbd> to add a task, try <code>"tomorrow 3pm #work !high"</code>, or press <kbd class="shortcut-key">Ctrl+K</kbd> for commands.</span>
                     <button id="onboarding-dismiss-btn" class="btn-ghost btn-ghost-xs" type="button">Got it</button>
-                </div>
-
-                <div id="pomo-bar" class="pomo-bar" role="region" aria-label="Focus timer" hidden>
-                    <div class="pomo-info">
-                        <span id="pomo-phase" class="pomo-phase">Focus</span>
-                        <span id="pomo-task-title" class="pomo-task-title"></span>
-                    </div>
-                    <div class="pomo-controls">
-                        <span id="pomo-display" class="pomo-display">25:00</span>
-                        <button id="pomo-toggle-btn" class="btn-solid-sm btn-pomo-sm" type="button">Pause</button>
-                        <button id="pomo-skip-btn" class="btn-ghost btn-ghost-xs" type="button">Skip</button>
-                        <button id="pomo-stop-btn" class="row-action-btn row-action-btn-xs" type="button" aria-label="Stop timer" title="Stop">
-                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <line x1="18" y1="6" x2="6" y2="18"></line>
-                                <line x1="6" y1="6" x2="18" y2="18"></line>
-                            </svg>
-                        </button>
-                    </div>
                 </div>
 
                 <div class="day-header">
@@ -594,14 +536,6 @@
                         <option value="high">High</option>
                     </select>
                 </label>
-                <div class="setting-row">
-                    <span class="setting-label">Focus / Break (min)</span>
-                    <div class="setting-timer-inputs">
-                        <input id="setting-pomo-work" class="field-pill setting-num-input" type="number" min="1" max="120" aria-label="Focus minutes">
-                        <span class="date-range-sep">/</span>
-                        <input id="setting-pomo-break" class="field-pill setting-num-input" type="number" min="1" max="60" aria-label="Break minutes">
-                    </div>
-                </div>
             </div>
 
             <div class="settings-divider" aria-hidden="true"></div>

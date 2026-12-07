@@ -13,7 +13,6 @@ A calm, offline-first minimalist to-do and planning web app built with plain HTM
 - **Overdue Banner & Clear Completed**: Past dates stay read-only; unfinished non-repeating tasks auto-move to Today (with undo) or appear in the overdue banner; clear completed tasks with one click.
 - **Month & Week Calendar + Weekly Stats**: Switch between Month and Week views, track daily completion dots and streaks, and see weekly done count, completion rate (%), and best streak.
 - **Daily Notes**: Per-date daily notes box below the task list (read-only on past dates, included in Markdown exports).
-- **Pomodoro Focus Timer**: Attach a configurable Focus/Break timer (`25/5` min default) to any task with session counting and a subtle audio chime.
 - **Planner Studio & Templates**: Draft multi-step roadmaps, bulk-add tasks, save reusable templates (or load starter templates), and sync plans directly to calendar dates.
 - **Command Palette & Shortcuts**: Press `Ctrl+K` / `Cmd+K` for the command palette, `?` for keyboard shortcuts help, and customize accent color, week start (`Sun`/`Mon`), clock format, and default priority in Settings.
 - **Quick Links**: Editable favorite sites bar below the header.
@@ -40,7 +39,7 @@ A calm, offline-first minimalist to-do and planning web app built with plain HTM
 ├── planner-import.js # Lazy-loaded JSON AI-plan parser & prompt generator
 ├── cmd-palette.js    # Lazy-loaded Ctrl/Cmd+K command palette module
 ├── settings-modal.js # Lazy-loaded preferences modal module
-├── main.js           # App controller, Pomodoro timer, quick links, and boot orchestration
+├── main.js           # App controller, quick links, and boot orchestration
 ├── icons/            # App & extension PNG icons (16px–512px)
 ├── fonts/            # Local Plus Jakarta Sans, Inter, and JetBrains Mono WOFF2 fonts
 ├── CHANGELOG.md      # Feature history

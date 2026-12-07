@@ -439,65 +439,6 @@ button {
     height: 20px;
 }
 
-.mobile-nav-dropdown {
-    position: absolute;
-    top: calc(100% + var(--space-2));
-    right: var(--shell-px);
-    z-index: 60;
-    width: min(280px, calc(100vw - 32px));
-    padding: var(--space-3);
-    border-radius: var(--radius-md);
-    background-color: var(--surface);
-    border: 1px solid var(--border-strong);
-    box-shadow: var(--shadow-float);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    opacity: 0;
-    transform: translateY(-6px);
-    transition: opacity var(--ease), transform var(--ease);
-}
-
-.mobile-nav-dropdown.is-open {
-    opacity: 1;
-    transform: translateY(0);
-}
-
-.dropdown-view-switcher {
-    width: 100%;
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-}
-
-.dropdown-menu-item {
-    width: 100%;
-    min-height: 40px;
-    padding: 0 var(--space-3);
-    border-radius: var(--radius-sm);
-    border: 1px solid var(--border);
-    background-color: var(--surface-subtle);
-    color: var(--text);
-    font-size: var(--text-body);
-    font-weight: 500;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--space-2);
-    text-align: left;
-    transition: background-color var(--ease), border-color var(--ease);
-}
-
-.dropdown-menu-item:hover {
-    background-color: var(--surface-hover);
-    border-color: var(--border-strong);
-}
-
-.dropdown-menu-item svg {
-    width: 18px;
-    height: 18px;
-    color: var(--text-muted);
-    flex-shrink: 0;
-}
-
 .search-box {
     position: relative;
     display: flex;
@@ -2411,11 +2352,6 @@ button {
         font-size: var(--text-section);
     }
 
-    .topbar .navbar-tabs,
-    .topbar .topbar-settings-btn {
-        display: none;
-    }
-
     .mobile-only-btn {
         display: inline-flex;
     }
@@ -3081,7 +3017,7 @@ button {
         animation: viewFadeSlideIn var(--ease-med) both;
     }
 
-    /* 10. Task composer, subtasks drawer, banners & pomodoro reveal */
+    /* 10. Task composer, subtasks drawer & banners reveal */
     @keyframes surfaceDropIn {
         from {
             opacity: 0;
@@ -3094,7 +3030,6 @@ button {
     }
 
     .composer-card:not([hidden]),
-    .pomo-bar:not([hidden]),
     .overdue-banner:not([hidden]),
     .onboarding-hint:not([hidden]),
     .search-filters-bar:not([hidden]) {
@@ -3504,74 +3439,10 @@ button {
     line-height: 1.25;
 }
 
-.pomo-bar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 9px 12px;
-    margin-bottom: 14px;
-    border-radius: var(--radius-md);
-    border: 1px solid var(--accent-ring);
-    background: var(--accent-soft);
-}
-
-.pomo-bar[hidden] {
-    display: none;
-}
-
-.pomo-info {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-}
-
-.pomo-phase {
-    font-size: 0.75rem;
-    font-weight: 600;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-    color: var(--accent);
-    flex-shrink: 0;
-}
-
-.pomo-task-title {
-    font-size: 0.84rem;
-    font-weight: 500;
-    color: var(--text);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.pomo-controls {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    flex-shrink: 0;
-}
-
-.pomo-display {
-    font-family: var(--font-mono);
-    font-size: 0.92rem;
-    font-weight: 600;
-    color: var(--text);
-    min-width: 48px;
-    text-align: right;
-    font-variant-numeric: tabular-nums;
-}
-
-.btn-pomo-sm {
+.btn-solid-xs {
     height: 26px;
     padding: 0 10px;
     font-size: 0.75rem;
-}
-
-.meta-badge-pomo {
-    color: var(--accent);
-    background: var(--accent-soft);
-    font-variant-numeric: tabular-nums;
 }
 
 /* Modals & Command Palette */
@@ -3931,18 +3802,6 @@ button {
 .swatch-amber { background: #d97706; }
 .swatch-rose { background: #e11d48; }
 .swatch-slate { background: #475569; }
-
-.setting-timer-inputs {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.setting-num-input {
-    width: 60px;
-    text-align: center;
-    font-variant-numeric: tabular-nums;
-}
 
 /* Quick Links Bar — Aligned to Card Left Edge with Matching Card Padding */
 .quick-links-bar {

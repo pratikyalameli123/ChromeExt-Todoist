@@ -171,8 +171,6 @@ function sanitizeDailyNotes(rawNotes) {
 
 function sanitizeSettings(raw) {
     const s = copySafeFields(raw);
-    const work = Number(s.pomoWorkMinutes);
-    const brk = Number(s.pomoBreakMinutes);
     return {
         ...s,
         accent: VALID_ACCENTS.has(s.accent) ? s.accent : "blue",
@@ -183,8 +181,6 @@ function sanitizeSettings(raw) {
         lastBackupDate: isValidDateKey(s.lastBackupDate) ? s.lastBackupDate : "",
         lastBackupReminderDate: isValidDateKey(s.lastBackupReminderDate) ? s.lastBackupReminderDate : "",
         onboardingDismissed: Boolean(s.onboardingDismissed),
-        pomoWorkMinutes: Number.isFinite(work) && work >= 1 && work <= 120 ? Math.floor(work) : 25,
-        pomoBreakMinutes: Number.isFinite(brk) && brk >= 1 && brk <= 60 ? Math.floor(brk) : 5,
         quickLinks: sanitizeQuickLinks(s.quickLinks),
         dailyNotes: sanitizeDailyNotes(s.dailyNotes)
     };
@@ -277,7 +273,6 @@ function sanitizeTask(raw, fallbackDateKey = "") {
         repeat,
         completedDates,
         tags,
-        pomoCount: Number.isFinite(Number(raw.pomoCount)) && Number(raw.pomoCount) > 0 ? Math.floor(Number(raw.pomoCount)) : 0,
         fromDate: rawFrom,
         toDate: normalizedTo,
         rangeGroupId: typeof raw.rangeGroupId === "string" && SAFE_ID_RE.test(raw.rangeGroupId) ? raw.rangeGroupId : "",
