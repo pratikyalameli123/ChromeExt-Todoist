@@ -307,7 +307,6 @@ button {
     border: 0;
 }
 
-.mobile-only-btn,
 .mobile-toggle-input,
 .mobile-cal-toggle-btn {
     display: none;
@@ -2352,8 +2351,9 @@ button {
         font-size: var(--text-section);
     }
 
-    .mobile-only-btn {
-        display: inline-flex;
+    .topbar-controls {
+        grid-column: 1 / -1;
+        width: 100%;
     }
 
     .header-icon-btn,
@@ -2372,31 +2372,14 @@ button {
     }
 
     .topbar .search-box {
-        display: none;
-        position: absolute;
-        left: var(--shell-px);
-        right: var(--shell-px);
-        top: calc(100% + var(--space-2));
-        z-index: 55;
-        padding: var(--space-2);
-        border-radius: var(--radius-md);
-        background-color: var(--surface);
-        border: 1px solid var(--border-strong);
-        box-shadow: var(--shadow-float);
-    }
-
-    .topbar .search-box.is-open {
-        display: flex;
-    }
-
-    .search-icon {
-        left: var(--space-4);
+        flex: 1;
+        min-width: 0;
     }
 
     .search-input,
     .search-input:focus {
         width: 100%;
-        height: 44px;
+        height: 40px;
         font-size: 16px;
     }
 

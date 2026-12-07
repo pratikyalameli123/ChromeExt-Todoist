@@ -51,8 +51,6 @@ const dom = {
     todayFullDate: document.getElementById("today-full-date"),
     navbarTabs: document.getElementById("navbar-tabs"),
     navPlansBadge: document.getElementById("nav-plans-badge"),
-    mobileSearchBtn: document.getElementById("mobile-search-btn"),
-    searchBox: document.getElementById("search-box"),
     templatesSummaryLabel: document.getElementById("templates-summary-label"),
     tasksView: document.getElementById("tasks-view"),
     plannerView: document.getElementById("planner-view"),
@@ -960,17 +958,6 @@ function bindEvents() {
         if (!tab || !tab.dataset.view) return;
         switchView(tab.dataset.view);
     });
-
-    if (dom.mobileSearchBtn && dom.searchBox) {
-        dom.mobileSearchBtn.addEventListener("click", () => {
-            const nextOpen = !dom.searchBox.classList.contains("is-open");
-            dom.searchBox.classList.toggle("is-open", nextOpen);
-            dom.mobileSearchBtn.setAttribute("aria-expanded", nextOpen ? "true" : "false");
-            if (nextOpen && dom.searchInput) {
-                dom.searchInput.focus();
-            }
-        });
-    }
 
     tasksMod.bindTaskEvents();
     calendarMod.bindCalendarEvents();
