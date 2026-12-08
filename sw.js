@@ -3,11 +3,11 @@
    Lightweight PWA Service Worker (Web App Only — Never Registered in Extension)
    ========================================================================== */
 
-const CACHE_NAME = "minimalist-todo-pwa-v23";
+const CACHE_NAME = "minimalist-todo-pwa-v24";
 const STATIC_ASSETS = [
     "./",
     "./index.html",
-    "./styles.css?v=23",
+    "./styles.css?v=24",
     "./keys.js",
     "./theme.js",
     "./main.js",
@@ -38,7 +38,17 @@ const STATIC_ASSETS = [
 
 self.addEventListener("install", (event) => {
     event.waitUntil(
-        caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)).then(() => self.skipWaiting())
+        caches.open(CACHE_NAME).then(async (cache) => {
+            await Promise.all(
+                STATIC_ASSETS.map(async (asset) => {
+                    const resp = await fetch(new Request(asset, { cache: "no-cache" }));
+                    if (!resp.ok) {
+                        throw new Error(`Failed to precache ${asset}: ${resp.status}`);
+                    }
+                    await cache.put(asset, resp);
+                })
+            );
+        }).then(() => self.skipWaiting())
     );
 });
 
@@ -70,24 +80,53 @@ self.addEventListener("fetch", (event) => {
     if (url.origin !== self.location.origin) return;
     if (url.hostname.endsWith(".supabase.co")) return;
 
+    if (req.mode === "navigate") {
+        event.respondWith(
+            fetch(req)
+                .then((networkResp) => {
+                    if (networkResp && networkResp.ok) {
+                        const copy = networkResp.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put("./index.html", copy)).catch(() => {});
+                    }
+                    return networkResp;
+                })
+                .catch(async () => {
+                    return (
+                        (await caches.match(req))
+                        || (await caches.match("./index.html"))
+                        || (await caches.match("./"))
+                        || new Response("Offline", { status: 503, statusText: "Offline" })
+                    );
+                })
+        );
+        return;
+    }
+
     if (isCacheFirstAsset(url)) {
         event.respondWith(
-            caches.match(req).then((cached) => {
+            caches.match(req).then(async (cached) => {
                 if (cached) return cached;
-                return fetch(req).then((networkResp) => {
+                try {
+                    const networkResp = await fetch(req);
                     if (networkResp && networkResp.ok) {
                         const copy = networkResp.clone();
                         caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+                        return networkResp;
                     }
-                    return networkResp;
-                });
+                    const fallback = await caches.match(req, { ignoreSearch: true });
+                    return fallback || networkResp;
+                } catch (_) {
+                    const fallback = await caches.match(req, { ignoreSearch: true });
+                    return fallback || new Response("", { status: 504, statusText: "Offline" });
+                }
             })
         );
         return;
     }
 
     event.respondWith(
-        caches.match(req).then((cached) => {
+        caches.match(req).then(async (cached) => {
+            const matchFallback = cached || (await caches.match(req, { ignoreSearch: true }));
             const fetchPromise = fetch(req)
                 .then((networkResp) => {
                     if (networkResp && networkResp.ok) {
@@ -96,8 +135,8 @@ self.addEventListener("fetch", (event) => {
                     }
                     return networkResp;
                 })
-                .catch(() => cached);
-            return cached || fetchPromise;
+                .catch(() => matchFallback || new Response("", { status: 504, statusText: "Offline" }));
+            return matchFallback || fetchPromise;
         })
     );
 });
