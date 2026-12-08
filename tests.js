@@ -80,6 +80,13 @@ export function createTestsModule(ctx) {
     let compareModalBound = false;
     let lastCompareTrigger = null;
 
+    // Lazy refs for #import-tests-modal-backdrop
+    let importModalRefs = null;
+    let importModalBound = false;
+    let lastImportTrigger = null;
+    let pendingImportResult = null;
+    let testsImportModPromise = null;
+
     function newId(prefix) {
         return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     }
@@ -447,6 +454,378 @@ export function createTestsModule(ctx) {
         renderCompareTable();
         refs.backdrop.hidden = false;
         if (refs.selectA) refs.selectA.focus();
+    }
+
+    /* -------------------- Import Test Series Modal -------------------- */
+
+    function loadTestsImport() {
+        if (!testsImportModPromise) {
+            testsImportModPromise = import("./tests-import.js");
+        }
+        return testsImportModPromise;
+    }
+
+    function getImportModalRefs() {
+        if (!importModalRefs) {
+            const backdrop = document.getElementById("import-tests-modal-backdrop");
+            if (!backdrop) return null;
+            importModalRefs = {
+                backdrop,
+                dialog: document.getElementById("import-tests-dialog"),
+                closeBtn: document.getElementById("import-tests-close-btn"),
+                stepsPanel: document.getElementById("import-tests-steps-panel"),
+                copyPromptBtn: document.getElementById("import-tests-copy-prompt-btn"),
+                promptPreview: document.getElementById("import-tests-prompt-preview"),
+                fileName: document.getElementById("import-tests-file-name"),
+                uploadBtn: document.getElementById("import-tests-upload-btn"),
+                fileInput: document.getElementById("import-tests-file-input"),
+                jsonInput: document.getElementById("import-tests-json-input"),
+                error: document.getElementById("import-tests-error"),
+                cancelStepBtn: document.getElementById("import-tests-cancel-step-btn"),
+                submitBtn: document.getElementById("import-tests-submit-btn"),
+                previewPanel: document.getElementById("import-tests-preview-panel"),
+                summary: document.getElementById("import-tests-summary"),
+                warning: document.getElementById("import-tests-warning"),
+                modeNew: document.getElementById("import-tests-mode-new"),
+                modeAppend: document.getElementById("import-tests-mode-append"),
+                appendLabel: document.getElementById("import-tests-append-label"),
+                previewList: document.getElementById("import-tests-preview-list"),
+                backBtn: document.getElementById("import-tests-back-btn"),
+                cancelBtn: document.getElementById("import-tests-cancel-btn"),
+                confirmBtn: document.getElementById("import-tests-confirm-btn")
+            };
+        }
+        return importModalRefs;
+    }
+
+    function showImportTestsError(msg) {
+        const refs = getImportModalRefs();
+        if (!refs || !refs.error) return;
+        refs.error.textContent = msg;
+        refs.error.hidden = false;
+    }
+
+    function clearImportTestsError() {
+        const refs = getImportModalRefs();
+        if (!refs || !refs.error) return;
+        refs.error.textContent = "";
+        refs.error.hidden = true;
+    }
+
+    function getFocusableImportElements(refs) {
+        if (!refs || !refs.dialog) return [];
+        return Array.from(
+            refs.dialog.querySelectorAll("button:not([disabled]), textarea:not([disabled]), input:not([disabled]):not([hidden]), [tabindex]:not([tabindex='-1'])")
+        ).filter((el) => !el.hidden && el.offsetParent !== null);
+    }
+
+    function closeImportModal({ returnFocus = true } = {}) {
+        const refs = getImportModalRefs();
+        if (!refs || refs.backdrop.hidden) return;
+        pendingImportResult = null;
+        refs.backdrop.hidden = true;
+        if (returnFocus && lastImportTrigger && lastImportTrigger.isConnected) {
+            lastImportTrigger.focus();
+        }
+        lastImportTrigger = null;
+    }
+
+    function showImportTestsPreview(result) {
+        const refs = getImportModalRefs();
+        if (!refs) return;
+        pendingImportResult = result;
+        const activeSeries = getActiveSeries();
+
+        refs.summary.textContent =
+            `Found "${result.series.name}" — ${result.totalSubjects} subject${result.totalSubjects === 1 ? "" : "s"}, ${result.totalTests} test${result.totalTests === 1 ? "" : "s"}`;
+
+        if (refs.appendLabel) {
+            refs.appendLabel.textContent = `Add subjects to "${activeSeries.name}"`;
+        }
+        if (refs.modeNew) refs.modeNew.checked = true;
+        if (refs.modeAppend) refs.modeAppend.checked = false;
+
+        if (result.warnings && result.warnings.length > 0) {
+            refs.warning.textContent = result.warnings.join(" ");
+            refs.warning.hidden = false;
+        } else {
+            refs.warning.textContent = "";
+            refs.warning.hidden = true;
+        }
+
+        const frag = document.createDocumentFragment();
+        for (const sub of result.series.subjects) {
+            const li = document.createElement("li");
+            li.className = "ts-import-preview-item";
+
+            const row = document.createElement("div");
+            row.className = "ts-import-subject-row";
+
+            const titleSpan = document.createElement("span");
+            titleSpan.className = "import-plan-preview-title";
+            titleSpan.textContent = sub.name;
+
+            const metaSpan = document.createElement("span");
+            metaSpan.className = "import-plan-preview-meta";
+            metaSpan.textContent = `${sub.tests.length} test${sub.tests.length === 1 ? "" : "s"}`;
+
+            row.appendChild(titleSpan);
+            row.appendChild(metaSpan);
+            li.appendChild(row);
+
+            if (sub.tests.length > 0) {
+                const subList = document.createElement("ul");
+                subList.className = "ts-import-subject-tests";
+                for (const t of sub.tests) {
+                    const chip = document.createElement("li");
+                    chip.className = "ts-import-test-chip";
+                    chip.textContent = t.name;
+                    chip.title = t.name;
+                    subList.appendChild(chip);
+                }
+                li.appendChild(subList);
+            } else {
+                const emptyNote = document.createElement("span");
+                emptyNote.className = "ts-import-empty-subject";
+                emptyNote.textContent = "No tests listed";
+                li.appendChild(emptyNote);
+            }
+
+            frag.appendChild(li);
+        }
+
+        refs.previewList.replaceChildren(frag);
+        refs.stepsPanel.hidden = true;
+        refs.previewPanel.hidden = false;
+        if (refs.confirmBtn) refs.confirmBtn.focus();
+    }
+
+    function commitPendingTestsImport() {
+        const refs = getImportModalRefs();
+        if (!refs || !pendingImportResult || !pendingImportResult.series) return;
+
+        const importedSeries = pendingImportResult.series;
+        const appendMode = Boolean(refs.modeAppend && refs.modeAppend.checked);
+
+        if (appendMode) {
+            const targetSeries = getActiveSeries();
+            if (!Array.isArray(targetSeries.subjects)) targetSeries.subjects = [];
+            if (targetSeries.subjects.length + importedSeries.subjects.length > 50) {
+                refs.warning.textContent = "Adding these subjects would exceed the 50-subject limit in the current series. Choose \"Create new test series\" instead.";
+                refs.warning.hidden = false;
+                return;
+            }
+            const addedIds = new Set(importedSeries.subjects.map((s) => s.id));
+            targetSeries.subjects.push(...importedSeries.subjects);
+            ctx.scheduleSave();
+            renderTests();
+            closeImportModal({ returnFocus: false });
+
+            const subCount = importedSeries.subjects.length;
+            const testCount = pendingImportResult ? pendingImportResult.totalTests : importedSeries.subjects.reduce((n, s) => n + s.tests.length, 0);
+            ctx.showToast(
+                `Added ${subCount} subject${subCount === 1 ? "" : "s"} (${testCount} test${testCount === 1 ? "" : "s"}) to "${targetSeries.name}"`,
+                () => {
+                    targetSeries.subjects = targetSeries.subjects.filter((s) => !addedIds.has(s.id));
+                    ctx.scheduleSave();
+                    renderTests();
+                    ctx.dismissToast();
+                }
+            );
+            return;
+        }
+
+        if (!Array.isArray(state.testSeries)) state.testSeries = [];
+        if (state.testSeries.length >= 30) {
+            refs.warning.textContent = "Series limit reached (max 30 series). Delete an unused series or add to the current series.";
+            refs.warning.hidden = false;
+            return;
+        }
+
+        const prevActiveSeriesId = state.activeSeriesId;
+        state.testSeries.push(importedSeries);
+        state.activeSeriesId = importedSeries.id;
+        ctx.scheduleSave();
+        renderTests();
+        closeImportModal({ returnFocus: false });
+
+        ctx.showToast(`Imported "${importedSeries.name}"`, () => {
+            state.testSeries = state.testSeries.filter((s) => s.id !== importedSeries.id);
+            state.activeSeriesId = state.testSeries.some((s) => s.id === prevActiveSeriesId)
+                ? prevActiveSeriesId
+                : (state.testSeries.length > 0 ? state.testSeries[0].id : null);
+            ctx.scheduleSave();
+            renderTests();
+            ctx.renderCalendar();
+            ctx.dismissToast();
+        });
+    }
+
+    function bindImportModalEvents() {
+        if (importModalBound) return;
+        const refs = getImportModalRefs();
+        if (!refs) return;
+        importModalBound = true;
+
+        const handleClose = () => closeImportModal({ returnFocus: true });
+        if (refs.closeBtn) refs.closeBtn.addEventListener("click", handleClose);
+        if (refs.cancelStepBtn) refs.cancelStepBtn.addEventListener("click", handleClose);
+        if (refs.cancelBtn) refs.cancelBtn.addEventListener("click", handleClose);
+
+        refs.backdrop.addEventListener("click", (e) => {
+            if (e.target === refs.backdrop) handleClose();
+        });
+
+        refs.backdrop.addEventListener("keydown", (e) => {
+            if (e.key !== "Tab") return;
+            const focusables = getFocusableImportElements(refs);
+            if (focusables.length === 0) {
+                e.preventDefault();
+                return;
+            }
+            const first = focusables[0];
+            const last = focusables[focusables.length - 1];
+            if (!refs.dialog.contains(document.activeElement)) {
+                e.preventDefault();
+                first.focus();
+                return;
+            }
+            if (e.shiftKey && document.activeElement === first) {
+                e.preventDefault();
+                last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+                e.preventDefault();
+                first.focus();
+            }
+        });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && !refs.backdrop.hidden) {
+                e.preventDefault();
+                e.stopPropagation();
+                closeImportModal({ returnFocus: true });
+            }
+        }, true);
+
+        if (refs.copyPromptBtn) {
+            refs.copyPromptBtn.addEventListener("click", async () => {
+                const { buildTestsPrompt } = await loadTestsImport();
+                const promptText = buildTestsPrompt();
+                if (refs.promptPreview) refs.promptPreview.value = promptText;
+                try {
+                    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                        await navigator.clipboard.writeText(promptText);
+                        ctx.showToast("Prompt copied");
+                        return;
+                    }
+                } catch (_) {
+                    // Fall through to manual copy hint
+                }
+                if (refs.promptPreview) {
+                    refs.promptPreview.focus();
+                    refs.promptPreview.select();
+                }
+                ctx.showToast("Prompt selected — press Ctrl+C to copy");
+            });
+        }
+
+        if (refs.uploadBtn && refs.fileInput) {
+            refs.uploadBtn.addEventListener("click", () => {
+                refs.fileInput.value = "";
+                refs.fileInput.click();
+            });
+
+            refs.fileInput.addEventListener("change", () => {
+                const file = refs.fileInput.files && refs.fileInput.files[0];
+                if (!file) return;
+                if (!/\.(json|txt)$/i.test(file.name)) {
+                    showImportTestsError("Please choose a .json or .txt file.");
+                    return;
+                }
+                const reader = new FileReader();
+                reader.onload = () => {
+                    const text = typeof reader.result === "string" ? reader.result : "";
+                    if (refs.jsonInput) refs.jsonInput.value = text;
+                    if (refs.fileName) {
+                        refs.fileName.textContent = file.name;
+                        refs.fileName.hidden = false;
+                    }
+                    clearImportTestsError();
+                    if (refs.submitBtn) refs.submitBtn.focus();
+                };
+                reader.onerror = () => {
+                    showImportTestsError("Unable to read the selected file.");
+                };
+                reader.readAsText(file);
+            });
+        }
+
+        if (refs.jsonInput) {
+            refs.jsonInput.addEventListener("input", () => {
+                if (refs.error && !refs.error.hidden) {
+                    clearImportTestsError();
+                }
+            });
+        }
+
+        if (refs.submitBtn) {
+            refs.submitBtn.addEventListener("click", async () => {
+                const { parseTestsImport } = await loadTestsImport();
+                const result = parseTestsImport(refs.jsonInput ? refs.jsonInput.value : "");
+                if (!result.ok) {
+                    showImportTestsError(result.error);
+                    return;
+                }
+                clearImportTestsError();
+                showImportTestsPreview(result);
+            });
+        }
+
+        if (refs.backBtn) {
+            refs.backBtn.addEventListener("click", () => {
+                pendingImportResult = null;
+                refs.previewPanel.hidden = true;
+                refs.stepsPanel.hidden = false;
+                if (refs.jsonInput) refs.jsonInput.focus();
+            });
+        }
+
+        if (refs.confirmBtn) {
+            refs.confirmBtn.addEventListener("click", commitPendingTestsImport);
+        }
+    }
+
+    async function openImportModal(triggerEl) {
+        const refs = getImportModalRefs();
+        if (!refs) return;
+        bindImportModalEvents();
+        lastImportTrigger = triggerEl || null;
+        pendingImportResult = null;
+        if (refs.promptPreview) refs.promptPreview.value = "";
+        if (refs.jsonInput) refs.jsonInput.value = "";
+        if (refs.fileInput) refs.fileInput.value = "";
+        if (refs.fileName) {
+            refs.fileName.textContent = "";
+            refs.fileName.hidden = true;
+        }
+        clearImportTestsError();
+        if (refs.warning) {
+            refs.warning.textContent = "";
+            refs.warning.hidden = true;
+        }
+        if (refs.previewList) refs.previewList.replaceChildren();
+        refs.stepsPanel.hidden = false;
+        refs.previewPanel.hidden = true;
+        refs.backdrop.hidden = false;
+
+        const { buildTestsPrompt } = await loadTestsImport();
+        if (refs.backdrop.hidden) return;
+        if (refs.promptPreview) {
+            refs.promptPreview.value = buildTestsPrompt();
+        }
+        if (refs.copyPromptBtn) {
+            refs.copyPromptBtn.focus();
+        }
     }
 
     /* -------------------- Helpers: Revision Reminders & Sorting -------------------- */
@@ -1524,7 +1903,10 @@ export function createTestsModule(ctx) {
           ${renderSeriesBar(series)}
           <div class="ts-topbar">
             <h2 class="page-title ts-page-title">Test Series</h2>
-            <button type="button" class="primary-btn" data-action="add-subject">+ Add Subject</button>
+            <div class="ts-topbar-actions">
+              <button type="button" class="btn-secondary-text" data-action="import-tests">Import tests</button>
+              <button type="button" class="primary-btn" data-action="add-subject">+ Add Subject</button>
+            </div>
           </div>
           ${bodyHtml}
         `;
@@ -1862,6 +2244,11 @@ export function createTestsModule(ctx) {
 
             if (action === "open-compare") {
                 openCompareModal(actionEl);
+                return;
+            }
+
+            if (action === "import-tests") {
+                openImportModal(actionEl);
                 return;
             }
 

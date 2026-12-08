@@ -4336,6 +4336,13 @@ button {
     margin: 0;
 }
 
+.ts-topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-wrap: wrap;
+}
+
 .ts-subjects-list {
     display: flex;
     flex-direction: column;
@@ -5357,6 +5364,82 @@ tr.ts-test-row.ts-drop-after td {
 .ts-compare-diff {
     font-family: var(--font-mono);
     font-weight: 700;
+}
+
+.ts-import-mode-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.ts-import-mode-option {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface-subtle);
+    color: var(--text);
+    font-size: 0.84rem;
+    cursor: pointer;
+}
+
+.ts-import-mode-option input[type="radio"] {
+    accent-color: var(--accent);
+}
+
+.ts-import-preview-list {
+    max-height: 260px;
+}
+
+.ts-import-preview-item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--text);
+}
+
+.ts-import-subject-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.ts-import-subject-tests {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.ts-import-test-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--border);
+    background: var(--surface);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ts-import-empty-subject {
+    font-size: 0.78rem;
+    color: var(--text-muted);
 }
 
 @media (max-width: 640px) {
