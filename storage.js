@@ -385,18 +385,15 @@ function sanitizeTest(raw) {
     const total = parsedTotal !== null ? parsedTotal : 100;
     let obtained = cleanNum(raw.obtained, 0, 100000);
     if (obtained !== null && obtained > total) obtained = total;
-    const rawRank = cleanNum(raw.rank, 1, 1000000000);
-    const rank = rawRank !== null ? Math.max(1, Math.round(rawRank)) : null;
 
     return {
         id: sanitizeId(raw.id, "tt"),
         name: cleanStr(raw.name, 120, "New Test"),
+        topic: cleanStr(raw.topic, 200, ""),
         date: isValidDateKey(raw.date) ? raw.date : "",
         status: VALID_TEST_STATUS.has(raw.status) ? raw.status : "upcoming",
         obtained,
         total,
-        rank,
-        percentile: cleanNum(raw.percentile, 0, 100),
         notes: cleanStr(raw.notes, 2000, ""),
         mistakes: Array.isArray(raw.mistakes)
             ? raw.mistakes.slice(0, 100).map(sanitizeMistake).filter(Boolean)

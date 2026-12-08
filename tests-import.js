@@ -67,6 +67,7 @@ export function buildTestsPrompt(todayKey = getTodayKey(), timeZone = getUserTim
                 tests: [
                     {
                         name: "string (test name under this subject)",
+                        topic: "string (what this test is about, max 200 chars)",
                         date: "YYYY-MM-DD or \"\"",
                         total: 100
                     }
@@ -88,11 +89,13 @@ export function buildTestsPrompt(todayKey = getTodayKey(), timeZone = getUserTim
                 tests: [
                     {
                         name: "Mechanics Part Test 1",
+                        topic: "Kinematics, vectors & Newton's laws of motion",
                         date: sampleDate1,
                         total: 100
                     },
                     {
                         name: "Electromagnetism Mock 2",
+                        topic: "Electrostatics, Gauss law & capacitance",
                         date: sampleDate2,
                         total: 100
                     }
@@ -105,11 +108,13 @@ export function buildTestsPrompt(todayKey = getTodayKey(), timeZone = getUserTim
                 tests: [
                     {
                         name: "Calculus Foundation Test 1",
+                        topic: "Limits, continuity & differentiability",
                         date: sampleDate3,
                         total: 100
                     },
                     {
                         name: "Algebra & Vectors Mock 2",
+                        topic: "Quadratic equations, matrices & 3D vectors",
                         date: "",
                         total: 100
                     }
@@ -128,7 +133,7 @@ export function buildTestsPrompt(todayKey = getTodayKey(), timeZone = getUserTim
         "If I have not already given you these details, reply with ONLY short clarifying questions and wait for my answers:",
         "1. Test series / exam name (for example, \"JEE Mock Series\" or \"Semester 4 Finals\")",
         "2. Subjects to include (for example, Physics, Chemistry, Maths)",
-        "3. Specific test names under each subject (or how many tests per subject, naming style, total marks, and optional schedule/syllabus)",
+        "3. Specific test names under each subject, what topics/chapters each test is about, total marks, and optional dates/syllabus",
         "",
         "Do not output any JSON until I answer.",
         "",
@@ -139,7 +144,7 @@ export function buildTestsPrompt(todayKey = getTodayKey(), timeZone = getUserTim
         "RULES FOR THE JSON",
         "- No markdown fences (no ```), no preamble, no commentary. Start with { and end with }.",
         "- Every subject object MUST have a clear \"name\" and a \"tests\" array listing each test under that subject.",
-        "- Keep subject names concise (max 80 chars) and test names concise (max 120 chars).",
+        "- Keep subject names concise (max 80 chars), test names concise (max 120 chars), and include a short \"topic\" describing what each test is about (max 200 chars, or \"\" if unknown).",
         `- Use YYYY-MM-DD for \"date\" on or after ${todayKey} when scheduled, or \"\" if unscheduled.`,
         "- Set \"total\" to a positive number (default 100 if unknown).",
         "- \"goalPct\", \"targetPct\", and \"syllabus\" are optional.",
@@ -168,12 +173,11 @@ function sanitizeImportedTest(rawTest) {
         return {
             id: nextImportId("tt"),
             name,
+            topic: "",
             date: "",
             status: "upcoming",
             obtained: null,
             total: 100,
-            rank: null,
-            percentile: null,
             notes: "",
             mistakes: [],
             revisionScheduled: false
@@ -185,13 +189,14 @@ function sanitizeImportedTest(rawTest) {
     const name = cleanStr(rawName, 120, "");
     if (!name) return null;
 
+    const rawTopic = typeof rawTest.topic === "string"
+        ? rawTest.topic
+        : (Array.isArray(rawTest.topics) ? rawTest.topics.filter((x) => typeof x === "string").join(", ") : rawTest.topics);
+
     const parsedTotal = cleanNum(rawTest.total, 0.01, 100000);
     const total = parsedTotal !== null ? parsedTotal : 100;
     let obtained = cleanNum(rawTest.obtained, 0, 100000);
     if (obtained !== null && obtained > total) obtained = total;
-
-    const rawRank = cleanNum(rawTest.rank, 1, 1000000000);
-    const rank = rawRank !== null ? Math.max(1, Math.round(rawRank)) : null;
 
     let status = VALID_STATUSES.has(rawTest.status) ? rawTest.status : "upcoming";
     if (obtained !== null && status === "upcoming") {
@@ -201,12 +206,11 @@ function sanitizeImportedTest(rawTest) {
     return {
         id: nextImportId("tt"),
         name,
+        topic: cleanStr(rawTopic, 200, ""),
         date: isValidDateKey(rawTest.date) ? rawTest.date : "",
         status,
         obtained,
         total,
-        rank,
-        percentile: cleanNum(rawTest.percentile, 0, 100),
         notes: cleanStr(rawTest.notes, 2000, ""),
         mistakes: [],
         revisionScheduled: false

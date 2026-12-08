@@ -373,16 +373,6 @@ export function createTestsModule(ctx) {
                   <td>${escapeHtml(formatPct(entryB.pct))}</td>
                 </tr>
                 <tr>
-                  <th scope="row">Rank</th>
-                  <td>${escapeHtml(entryA.test.rank !== null ? String(entryA.test.rank) : "—")}</td>
-                  <td>${escapeHtml(entryB.test.rank !== null ? String(entryB.test.rank) : "—")}</td>
-                </tr>
-                <tr>
-                  <th scope="row">Percentile</th>
-                  <td>${escapeHtml(entryA.test.percentile !== null ? `${entryA.test.percentile}%` : "—")}</td>
-                  <td>${escapeHtml(entryB.test.percentile !== null ? `${entryB.test.percentile}%` : "—")}</td>
-                </tr>
-                <tr>
                   <th scope="row">Mistakes</th>
                   <td>${escapeHtml(formatMistakeCount(entryA.test))}</td>
                   <td>${escapeHtml(formatMistakeCount(entryB.test))}</td>
@@ -579,8 +569,9 @@ export function createTestsModule(ctx) {
                 for (const t of sub.tests) {
                     const chip = document.createElement("li");
                     chip.className = "ts-import-test-chip";
-                    chip.textContent = t.name;
-                    chip.title = t.name;
+                    const labelText = t.topic ? `${t.name} (${t.topic})` : t.name;
+                    chip.textContent = labelText;
+                    chip.title = labelText;
                     subList.appendChild(chip);
                 }
                 li.appendChild(subList);
@@ -1089,13 +1080,14 @@ export function createTestsModule(ctx) {
             lines.push(`## ${subject.name} (Avg: ${formatPct(avg)})`, "");
             const tests = Array.isArray(subject.tests) ? subject.tests : [];
             if (tests.length > 0) {
-                lines.push("| Test | Date | Status | Marks | % |");
-                lines.push("| --- | --- | --- | --- | --- |");
+                lines.push("| Test | Topic | Date | Status | Marks | % |");
+                lines.push("| --- | --- | --- | --- | --- | --- |");
                 for (const t of tests) {
                     const safeName = String(t.name || "").replace(/\|/g, "\\|");
+                    const safeTopic = t.topic ? String(t.topic).replace(/\|/g, "\\|") : "—";
                     const dateStr = isValidDateKeyStr(t.date) ? t.date : "—";
                     const marksStr = t.obtained !== null && t.obtained !== undefined ? `${t.obtained}/${t.total}` : `—/${t.total}`;
-                    lines.push(`| ${safeName} | ${dateStr} | ${t.status || "upcoming"} | ${marksStr} | ${formatPct(pct(t))} |`);
+                    lines.push(`| ${safeName} | ${safeTopic} | ${dateStr} | ${t.status || "upcoming"} | ${marksStr} | ${formatPct(pct(t))} |`);
                 }
                 lines.push("");
             }
@@ -1131,7 +1123,7 @@ export function createTestsModule(ctx) {
 
     function buildSeriesCsv(series) {
         const rows = [
-            ["Subject", "Test", "Date", "Status", "Obtained", "Total", "Percent", "Rank", "Percentile"]
+            ["Subject", "Test", "Topic", "Date", "Status", "Obtained", "Total", "Percent"]
                 .map((h) => csvCell(h, false))
                 .join(",")
         ];
@@ -1143,13 +1135,12 @@ export function createTestsModule(ctx) {
                 rows.push([
                     csvCell(subject.name, true),
                     csvCell(t.name, true),
+                    csvCell(t.topic || "", true),
                     csvCell(isValidDateKeyStr(t.date) ? t.date : "", true),
                     csvCell(t.status || "upcoming", true),
                     csvCell(t.obtained !== null && t.obtained !== undefined ? t.obtained : "", false),
                     csvCell(t.total, false),
-                    csvCell(p !== null ? p : "", false),
-                    csvCell(t.rank !== null && t.rank !== undefined ? t.rank : "", false),
-                    csvCell(t.percentile !== null && t.percentile !== undefined ? t.percentile : "", false)
+                    csvCell(p !== null ? p : "", false)
                 ].join(","));
             }
         }
@@ -1263,16 +1254,10 @@ export function createTestsModule(ctx) {
           <tr class="ts-detail-row" data-test-id="${escapeHtml(test.id)}">
             <td colspan="6">
               <div class="ts-detail-panel">
-                <div class="ts-detail-metrics">
-                  <label class="ts-detail-field">
-                    <span>Rank</span>
-                    <input type="number" min="1" step="1" class="field-pill ts-detail-num" data-field="rank" aria-label="Rank" placeholder="—">
-                  </label>
-                  <label class="ts-detail-field">
-                    <span>Percentile</span>
-                    <input type="number" min="0" max="100" step="any" inputmode="decimal" class="field-pill ts-detail-num" data-field="percentile" aria-label="Percentile" placeholder="—">
-                  </label>
-                </div>
+                <label class="ts-detail-topic-wrap">
+                  <span class="ts-detail-label">Topic</span>
+                  <input type="text" class="field-pill ts-detail-topic" data-field="topic" maxlength="200" placeholder="What this test is about (e.g. Kinematics, Laws of Motion)" aria-label="Test topic">
+                </label>
 
                 <label class="ts-detail-notes-wrap">
                   <span class="ts-detail-label">Notes</span>
@@ -1682,7 +1667,10 @@ export function createTestsModule(ctx) {
                       <div class="ts-name-cell">
                         ${testMoveControlsHtml}
                         <button type="button" class="row-action-btn ts-chevron-btn${isExpanded ? " is-expanded" : ""}" data-action="toggle-test" aria-expanded="${isExpanded ? "true" : "false"}" aria-label="Show test details">${CHEVRON_RIGHT_SVG}</button>
-                        <button type="button" class="ts-inline-text ts-test-name" data-action="edit-test-name">${escapeHtml(test.name)}</button>
+                        <div class="ts-name-stack">
+                          <button type="button" class="ts-inline-text ts-test-name" data-action="edit-test-name">${escapeHtml(test.name)}</button>
+                          <button type="button" class="ts-inline-text ts-test-topic${test.topic ? "" : " is-empty"}" data-action="edit-test-topic">${escapeHtml(test.topic || "Add topic...")}</button>
+                        </div>
                       </div>
                     </td>
                     <td>
@@ -1853,11 +1841,9 @@ export function createTestsModule(ctx) {
 
                 const detailRow = cardEl.querySelector(`tr.ts-detail-row[data-test-id="${CSS.escape(test.id)}"]`);
                 if (detailRow) {
-                    const rankInput = detailRow.querySelector('[data-field="rank"]');
-                    const pctInput = detailRow.querySelector('[data-field="percentile"]');
+                    const topicInput = detailRow.querySelector('[data-field="topic"]');
                     const notesInput = detailRow.querySelector('[data-field="notes"]');
-                    if (rankInput) rankInput.value = test.rank === null || test.rank === undefined ? "" : String(test.rank);
-                    if (pctInput) pctInput.value = test.percentile === null || test.percentile === undefined ? "" : String(test.percentile);
+                    if (topicInput) topicInput.value = typeof test.topic === "string" ? test.topic : "";
                     if (notesInput) notesInput.value = typeof test.notes === "string" ? test.notes : "";
 
                     const mistakes = Array.isArray(test.mistakes) ? test.mistakes : [];
@@ -2333,12 +2319,11 @@ export function createTestsModule(ctx) {
                     tests: (Array.isArray(subject.tests) ? subject.tests : []).map((t) => ({
                         id: newId("tt"),
                         name: t.name,
+                        topic: typeof t.topic === "string" ? t.topic : "",
                         date: "",
                         status: "upcoming",
                         obtained: null,
                         total: t.total,
-                        rank: null,
-                        percentile: null,
                         notes: "",
                         mistakes: [],
                         revisionScheduled: false
@@ -2416,12 +2401,11 @@ export function createTestsModule(ctx) {
                 const newTest = {
                     id: newId("tt"),
                     name: "New Test",
+                    topic: "",
                     date: "",
                     status: "upcoming",
                     obtained: null,
                     total: 100,
-                    rank: null,
-                    percentile: null,
                     notes: "",
                     mistakes: [],
                     revisionScheduled: false
@@ -2482,12 +2466,11 @@ export function createTestsModule(ctx) {
                 const copy = {
                     id: newId("tt"),
                     name: `${orig.name} (copy)`.slice(0, 120),
+                    topic: typeof orig.topic === "string" ? orig.topic : "",
                     date: "",
                     status: "upcoming",
                     obtained: null,
                     total: orig.total,
-                    rank: null,
-                    percentile: null,
                     notes: "",
                     mistakes: [],
                     revisionScheduled: false
@@ -2512,6 +2495,24 @@ export function createTestsModule(ctx) {
                         ctx.scheduleSave();
                         renderTests();
                         ctx.renderCalendar();
+                    }
+                });
+                return;
+            }
+
+            if (action === "edit-test-topic") {
+                const testRow = actionEl.closest("[data-test-id]");
+                const test = findTest(subject, testRow ? testRow.dataset.testId : "");
+                if (!test) return;
+                startInlineEdit(actionEl, {
+                    value: test.topic || "",
+                    maxLength: 200,
+                    allowEmpty: true,
+                    ariaLabel: "Edit test topic",
+                    onCommit: (nextTopic) => {
+                        test.topic = nextTopic;
+                        ctx.scheduleSave();
+                        renderTests();
                     }
                 });
                 return;
@@ -2788,41 +2789,8 @@ export function createTestsModule(ctx) {
                 return;
             }
 
-            if (field === "rank") {
-                const rawRank = target.value.trim();
-                if (rawRank === "") {
-                    test.rank = null;
-                    ctx.scheduleSave();
-                    renderTests();
-                    return;
-                }
-                const val = Number(rawRank);
-                if (!Number.isFinite(val) || val < 1) {
-                    ctx.showToast("Enter a valid rank");
-                    renderTests();
-                    return;
-                }
-                test.rank = Math.max(1, Math.round(val));
-                ctx.scheduleSave();
-                renderTests();
-                return;
-            }
-
-            if (field === "percentile") {
-                const rawPct = target.value.trim();
-                if (rawPct === "") {
-                    test.percentile = null;
-                    ctx.scheduleSave();
-                    renderTests();
-                    return;
-                }
-                const val = Number(rawPct);
-                if (!Number.isFinite(val) || val < 0 || val > 100) {
-                    ctx.showToast("Percentile must be 0 to 100");
-                    renderTests();
-                    return;
-                }
-                test.percentile = round1(val);
+            if (field === "topic") {
+                test.topic = target.value.trim().slice(0, 200);
                 ctx.scheduleSave();
                 renderTests();
                 return;

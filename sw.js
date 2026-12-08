@@ -3,11 +3,11 @@
    Lightweight PWA Service Worker (Web App Only — Never Registered in Extension)
    ========================================================================== */
 
-const CACHE_NAME = "minimalist-todo-pwa-v25";
+const CACHE_NAME = "minimalist-todo-pwa-v27";
 const STATIC_ASSETS = [
     "./",
     "./index.html",
-    "./styles.css?v=25",
+    "./styles.css?v=27",
     "./keys.js",
     "./theme.js",
     "./main.js",
