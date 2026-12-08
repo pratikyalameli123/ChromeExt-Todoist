@@ -1662,15 +1662,12 @@ export function createTestsModule(ctx) {
                     : "";
 
                 return `
-                  <tr class="ts-test-row" data-test-id="${escapeHtml(test.id)}"${isTestManual ? ' draggable="true"' : ""}>
+                  <tr class="ts-test-row${testPct !== null ? " is-scored" : ""}" data-test-id="${escapeHtml(test.id)}"${isTestManual ? ' draggable="true"' : ""}>
                     <td>
                       <div class="ts-name-cell">
                         ${testMoveControlsHtml}
                         <button type="button" class="row-action-btn ts-chevron-btn${isExpanded ? " is-expanded" : ""}" data-action="toggle-test" aria-expanded="${isExpanded ? "true" : "false"}" aria-label="Show test details">${CHEVRON_RIGHT_SVG}</button>
-                        <div class="ts-name-stack">
-                          <button type="button" class="ts-inline-text ts-test-name" data-action="edit-test-name">${escapeHtml(test.name)}</button>
-                          <button type="button" class="ts-inline-text ts-test-topic${test.topic ? "" : " is-empty"}" data-action="edit-test-topic">${escapeHtml(test.topic || "Add topic...")}</button>
-                        </div>
+                        <button type="button" class="ts-inline-text ts-test-name" data-action="edit-test-name"${test.topic ? ` title="${escapeHtml(test.topic)}"` : ""}>${escapeHtml(test.name)}</button>
                       </div>
                     </td>
                     <td>
@@ -2495,24 +2492,6 @@ export function createTestsModule(ctx) {
                         ctx.scheduleSave();
                         renderTests();
                         ctx.renderCalendar();
-                    }
-                });
-                return;
-            }
-
-            if (action === "edit-test-topic") {
-                const testRow = actionEl.closest("[data-test-id]");
-                const test = findTest(subject, testRow ? testRow.dataset.testId : "");
-                if (!test) return;
-                startInlineEdit(actionEl, {
-                    value: test.topic || "",
-                    maxLength: 200,
-                    allowEmpty: true,
-                    ariaLabel: "Edit test topic",
-                    onCommit: (nextTopic) => {
-                        test.topic = nextTopic;
-                        ctx.scheduleSave();
-                        renderTests();
                     }
                 });
                 return;

@@ -4446,6 +4446,10 @@ button {
     padding: var(--space-2) var(--space-4);
 }
 
+.ts-table tbody tr.ts-test-row.is-scored td {
+    background-color: color-mix(in srgb, var(--ts-good) 12%, var(--surface));
+}
+
 .ts-inline-text {
     display: inline-flex;
     align-items: center;
@@ -4931,27 +4935,6 @@ button {
     align-items: center;
     gap: 4px;
     min-width: 0;
-}
-
-.ts-name-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 2px;
-    min-width: 0;
-}
-
-.ts-test-topic {
-    font-size: var(--text-caption);
-    font-weight: 400;
-    color: var(--text-muted);
-    line-height: 1.3;
-    min-height: 36px;
-}
-
-.ts-test-topic.is-empty {
-    font-style: italic;
-    opacity: 0.72;
 }
 
 .ts-detail-topic-wrap {
@@ -5469,6 +5452,10 @@ tr.ts-test-row.ts-drop-after td {
         z-index: 1;
         background-color: var(--surface);
         box-shadow: 1px 0 0 var(--border);
+    }
+
+    .ts-table tbody tr.ts-test-row.is-scored td:first-child {
+        background-color: color-mix(in srgb, var(--ts-good) 12%, var(--surface));
     }
 
     .ts-subject-head-inner {
