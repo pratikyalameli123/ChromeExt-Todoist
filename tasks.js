@@ -190,6 +190,8 @@ export function createTasksModule(ctx) {
     let lastSearchFilterSig = null;
     let cachedSearchMatches = null;
     const enteringTaskIds = new Set();
+    let editingSubtaskId = null;
+    let editingSubtaskTaskId = null;
 
     function prefersReducedMotion() {
         return typeof window !== "undefined"
@@ -972,8 +974,34 @@ export function createTasksModule(ctx) {
             <div class="subtasks-wrap">
               ${subtasks
                 .map(
-                    (st) => `
-                <div class="subtask-row${st.done ? " is-done" : ""}" data-subtask-id="${escapeHtml(st.id)}">
+                    (st) => {
+                        const isEditingSub = editingSubtaskTaskId === task.id && editingSubtaskId === st.id;
+                        if (isEditingSub) {
+                            return `
+                <div class="subtask-row is-editing${st.done ? " is-done" : ""}" data-subtask-id="${escapeHtml(st.id)}">
+                  <input
+                    class="subtask-edit-input"
+                    type="text"
+                    value="${escapeHtml(st.title)}"
+                    data-task-id="${safeTaskId}"
+                    data-date="${safeDateKey}"
+                    data-subtask-id="${escapeHtml(st.id)}"
+                    aria-label="Edit subtask title"
+                  >
+                  <div class="subtask-edit-actions">
+                    <button class="subtask-save-btn" type="button" data-action="save-subtask">Save</button>
+                    <button class="subtask-cancel-btn" type="button" data-action="cancel-subtask-edit" aria-label="Cancel edit" title="Cancel">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+              `;
+                        }
+                        return `
+                <div class="subtask-row is-clickable${st.done ? " is-done" : ""}" data-subtask-id="${escapeHtml(st.id)}" data-action="toggle-subtask">
                   <button class="subtask-check-btn" type="button" data-action="toggle-subtask" aria-label="${st.done ? "Mark subtask incomplete" : "Mark subtask complete"}">
                     ${st.done
                             ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`
@@ -981,14 +1009,23 @@ export function createTasksModule(ctx) {
                         }
                   </button>
                   <span class="subtask-title">${escapeHtml(st.title)}</span>
-                  <button class="subtask-del-btn" type="button" data-action="delete-subtask" aria-label="Remove subtask" title="Remove subtask">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <line x1="18" y1="6" x2="6" y2="18"></line>
-                      <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                  </button>
+                  <div class="subtask-actions">
+                    <button class="subtask-action-btn" type="button" data-action="edit-subtask" aria-label="Edit subtask" title="Edit subtask">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                        <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                      </svg>
+                    </button>
+                    <button class="subtask-del-btn" type="button" data-action="delete-subtask" aria-label="Remove subtask" title="Remove subtask">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
-              `
+              `;
+                    }
                 )
                 .join("")}
               <div class="subtask-add-row">
@@ -1001,8 +1038,10 @@ export function createTasksModule(ctx) {
                   type="text"
                   data-task-id="${safeTaskId}"
                   data-date="${safeDateKey}"
-                  placeholder="Add subtask and press Enter..."
+                  placeholder="Add subtask..."
+                  aria-label="Add subtask"
                 >
+                <button class="subtask-add-btn" type="button" data-action="add-subtask">Add</button>
               </div>
             </div>
           `
@@ -1625,6 +1664,75 @@ export function createTasksModule(ctx) {
             }
         });
 
+        function commitSubtaskFromInput(input, { refocus = false, rerender = true } = {}) {
+            if (!input) return false;
+            const title = input.value.trim();
+            if (!title) return false;
+
+            const taskId = input.dataset.taskId;
+            const dateKey = input.dataset.date;
+            const loc = findTaskSource(taskId, dateKey);
+            if (!loc) return false;
+
+            input.value = "";
+            const task = loc.task;
+            if (!Array.isArray(task.subtasks)) task.subtasks = [];
+            task.subtasks.push({
+                id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                title,
+                done: false
+            });
+            state.expandedSubtasks.add(taskId);
+            ctx.flushSaveNow();
+
+            if (rerender) {
+                const isSearching = Boolean(state.searchQuery.trim());
+                const replaced = replaceTaskRow(taskId, dateKey, isSearching);
+                if (!replaced) renderTaskList();
+                if (refocus) {
+                    const targetRow = replaced || findRenderedTaskRow(taskId, dateKey);
+                    const nextInput = targetRow ? targetRow.querySelector(".subtask-add-input") : null;
+                    if (nextInput) nextInput.focus();
+                }
+            }
+            return true;
+        }
+
+        function saveEditedSubtask(input, { rerender = true } = {}) {
+            if (!input) return false;
+            const taskId = input.dataset.taskId;
+            const dateKey = input.dataset.date;
+            const subId = input.dataset.subtaskId;
+            const nextTitle = input.value.trim();
+
+            editingSubtaskId = null;
+            editingSubtaskTaskId = null;
+
+            const loc = findTaskSource(taskId, dateKey);
+            if (!loc || !Array.isArray(loc.task.subtasks)) {
+                if (rerender) renderTaskList();
+                return false;
+            }
+            const sub = loc.task.subtasks.find((s) => s.id === subId);
+            if (sub && nextTitle) {
+                sub.title = nextTitle;
+                ctx.flushSaveNow();
+            }
+            if (rerender) {
+                const isSearching = Boolean(state.searchQuery.trim());
+                if (!replaceTaskRow(taskId, dateKey, isSearching)) {
+                    renderTaskList();
+                }
+            }
+            return Boolean(sub && nextTitle);
+        }
+
+        dom.taskList.addEventListener("mousedown", (e) => {
+            if (e.target.closest('[data-action="add-subtask"], [data-action="save-subtask"], [data-action="cancel-subtask-edit"]')) {
+                e.preventDefault();
+            }
+        });
+
         dom.taskList.addEventListener("click", (e) => {
             const actionBtn = e.target.closest("[data-action]");
             if (!actionBtn) return;
@@ -1648,6 +1756,19 @@ export function createTasksModule(ctx) {
                 state.activeTag = state.activeTag === tag ? "" : tag;
                 renderTaskList();
                 return;
+            }
+
+            if (action === "add-subtask") {
+                const addInput = li.querySelector(".subtask-add-input");
+                commitSubtaskFromInput(addInput, { refocus: true });
+                return;
+            }
+
+            if (action !== "delete") {
+                const pendingSubInput = li.querySelector(".subtask-add-input");
+                if (pendingSubInput && pendingSubInput.value.trim()) {
+                    commitSubtaskFromInput(pendingSubInput, { rerender: false });
+                }
             }
 
             const loc = findTaskSource(taskId, dateKey);
@@ -1720,7 +1841,39 @@ export function createTasksModule(ctx) {
                 const sub = sourceTask.subtasks.find((s) => s.id === subRow.dataset.subtaskId);
                 if (!sub) return;
                 sub.done = !sub.done;
-                ctx.scheduleSave();
+                ctx.flushSaveNow();
+                if (!replaceTaskRow(taskId, dateKey, Boolean(state.searchQuery.trim()))) {
+                    renderTaskList();
+                }
+                return;
+            }
+
+            if (action === "edit-subtask") {
+                const subRow = actionBtn.closest(".subtask-row");
+                if (!subRow || !Array.isArray(sourceTask.subtasks)) return;
+                editingSubtaskId = subRow.dataset.subtaskId;
+                editingSubtaskTaskId = taskId;
+                const isSearching = Boolean(state.searchQuery.trim());
+                const replaced = replaceTaskRow(taskId, dateKey, isSearching);
+                if (!replaced) renderTaskList();
+                const editInput = (replaced || findRenderedTaskRow(taskId, dateKey) || dom.taskList).querySelector(".subtask-edit-input");
+                if (editInput) {
+                    editInput.focus();
+                    editInput.setSelectionRange(editInput.value.length, editInput.value.length);
+                }
+                return;
+            }
+
+            if (action === "save-subtask") {
+                const subRow = actionBtn.closest(".subtask-row");
+                const editInput = subRow ? subRow.querySelector(".subtask-edit-input") : null;
+                saveEditedSubtask(editInput);
+                return;
+            }
+
+            if (action === "cancel-subtask-edit") {
+                editingSubtaskId = null;
+                editingSubtaskTaskId = null;
                 if (!replaceTaskRow(taskId, dateKey, Boolean(state.searchQuery.trim()))) {
                     renderTaskList();
                 }
@@ -1730,8 +1883,13 @@ export function createTasksModule(ctx) {
             if (action === "delete-subtask") {
                 const subRow = actionBtn.closest(".subtask-row");
                 if (!subRow || !Array.isArray(sourceTask.subtasks)) return;
-                sourceTask.subtasks = sourceTask.subtasks.filter((s) => s.id !== subRow.dataset.subtaskId);
-                ctx.scheduleSave();
+                const removedId = subRow.dataset.subtaskId;
+                if (editingSubtaskId === removedId) {
+                    editingSubtaskId = null;
+                    editingSubtaskTaskId = null;
+                }
+                sourceTask.subtasks = sourceTask.subtasks.filter((s) => s.id !== removedId);
+                ctx.flushSaveNow();
                 if (!replaceTaskRow(taskId, dateKey, Boolean(state.searchQuery.trim()))) {
                     renderTaskList();
                 }
@@ -1781,6 +1939,8 @@ export function createTasksModule(ctx) {
             }
 
             if (action === "edit") {
+                editingSubtaskId = null;
+                editingSubtaskTaskId = null;
                 const prevEditId = state.editingTaskId;
                 const prevEditDate = state.editingTaskDate;
                 state.editingTaskId = taskId;
@@ -1923,34 +2083,67 @@ export function createTasksModule(ctx) {
         });
 
         dom.taskList.addEventListener("keydown", (e) => {
-            if (e.key !== "Enter") return;
-            const input = e.target.closest(".subtask-add-input");
-            if (!input) return;
-            e.preventDefault();
+            const addInput = e.target.closest(".subtask-add-input");
+            if (addInput) {
+                if (e.key === "Enter" || e.keyCode === 13) {
+                    e.preventDefault();
+                    commitSubtaskFromInput(addInput, { refocus: true });
+                } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    addInput.value = "";
+                    addInput.blur();
+                }
+                return;
+            }
 
-            const title = input.value.trim();
-            if (!title) return;
-            const taskId = input.dataset.taskId;
-            const dateKey = input.dataset.date;
-            const loc = findTaskSource(taskId, dateKey);
-            if (!loc) return;
-            const task = loc.task;
+            const editInput = e.target.closest(".subtask-edit-input");
+            if (editInput) {
+                if (e.key === "Enter" || e.keyCode === 13) {
+                    e.preventDefault();
+                    saveEditedSubtask(editInput);
+                } else if (e.key === "Escape") {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    const taskId = editInput.dataset.taskId;
+                    const dateKey = editInput.dataset.date;
+                    editingSubtaskId = null;
+                    editingSubtaskTaskId = null;
+                    if (!replaceTaskRow(taskId, dateKey, Boolean(state.searchQuery.trim()))) {
+                        renderTaskList();
+                    }
+                }
+            }
+        });
 
-            if (!Array.isArray(task.subtasks)) task.subtasks = [];
-            task.subtasks.push({
-                id: `st_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-                title,
-                done: false
-            });
-            state.expandedSubtasks.add(taskId);
-            ctx.scheduleSave();
-            const isSearching = Boolean(state.searchQuery.trim());
-            const replaced = replaceTaskRow(taskId, dateKey, isSearching);
-            if (!replaced) renderTaskList();
+        dom.taskList.addEventListener("focusout", (e) => {
+            const addInput = e.target.closest(".subtask-add-input");
+            if (addInput) {
+                if (!addInput.value.trim()) return;
+                const parentRow = addInput.closest(".task-item");
+                if (e.relatedTarget && parentRow && e.relatedTarget.closest && e.relatedTarget.closest(".task-item") === parentRow) {
+                    return;
+                }
+                setTimeout(() => {
+                    if (addInput.isConnected && addInput.value.trim()) {
+                        commitSubtaskFromInput(addInput, { refocus: false });
+                    }
+                }, 0);
+                return;
+            }
 
-            const targetRow = replaced || findRenderedTaskRow(taskId, dateKey);
-            const nextInput = targetRow ? targetRow.querySelector(".subtask-add-input") : null;
-            if (nextInput) nextInput.focus();
+            const editInput = e.target.closest(".subtask-edit-input");
+            if (editInput) {
+                if (e.relatedTarget && e.relatedTarget.closest && e.relatedTarget.closest('[data-action="save-subtask"], [data-action="cancel-subtask-edit"]')) {
+                    return;
+                }
+                const targetSubId = editInput.dataset.subtaskId;
+                setTimeout(() => {
+                    if (editInput.isConnected && editingSubtaskId === targetSubId) {
+                        saveEditedSubtask(editInput);
+                    }
+                }, 0);
+            }
         });
 
         dom.taskList.addEventListener("submit", (e) => {
