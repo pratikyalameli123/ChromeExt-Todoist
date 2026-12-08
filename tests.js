@@ -1720,25 +1720,23 @@ export function createTestsModule(ctx) {
 
         return `
           <article class="surface-card ts-subject" data-subject-id="${escapeHtml(subject.id)}">
+            <div class="ts-subject-head"${isSubjectManual ? ' draggable="true"' : ""}>
+              <div class="ts-subject-head-inner">
+                <div class="ts-name-cell">
+                  ${subjectMoveControlsHtml}
+                  <button type="button" class="ts-inline-text ts-subject-name" data-action="edit-subject-name">${escapeHtml(subject.name)}</button>
+                </div>
+                <div class="ts-subject-head-meta">
+                  <button type="button" class="ts-target-btn" data-action="edit-subject-target">${escapeHtml(targetLabel)}</button>
+                  <span class="ts-subject-avg">Avg ${escapeHtml(formatPct(avg))}</span>
+                  <button type="button" class="row-action-btn" data-action="duplicate-subject" aria-label="Duplicate subject" title="Duplicate subject">${DUPLICATE_ICON_SVG}</button>
+                  <button type="button" class="row-action-btn is-danger" data-action="delete-subject" aria-label="Delete subject" title="Delete subject">${TRASH_ICON_SVG}</button>
+                </div>
+              </div>
+            </div>
             <div class="ts-table-wrap">
               <table class="ts-table">
                 <thead>
-                  <tr class="ts-subject-head-row"${isSubjectManual ? ' draggable="true"' : ""}>
-                    <th colspan="6" class="ts-subject-head">
-                      <div class="ts-subject-head-inner">
-                        <div class="ts-name-cell">
-                          ${subjectMoveControlsHtml}
-                          <button type="button" class="ts-inline-text ts-subject-name" data-action="edit-subject-name">${escapeHtml(subject.name)}</button>
-                        </div>
-                        <div class="ts-subject-head-meta">
-                          <button type="button" class="ts-target-btn" data-action="edit-subject-target">${escapeHtml(targetLabel)}</button>
-                          <span class="ts-subject-avg">Avg ${escapeHtml(formatPct(avg))}</span>
-                          <button type="button" class="row-action-btn" data-action="duplicate-subject" aria-label="Duplicate subject" title="Duplicate subject">${DUPLICATE_ICON_SVG}</button>
-                          <button type="button" class="row-action-btn is-danger" data-action="delete-subject" aria-label="Delete subject" title="Delete subject">${TRASH_ICON_SVG}</button>
-                        </div>
-                      </div>
-                    </th>
-                  </tr>
                   <tr class="ts-col-headers">
                     <th scope="col">Test name</th>
                     <th scope="col">Date</th>
@@ -2027,7 +2025,7 @@ export function createTestsModule(ctx) {
                 return;
             }
 
-            const headRow = e.target.closest("tr.ts-subject-head-row");
+            const headRow = e.target.closest(".ts-subject-head");
             if (headRow) {
                 if (subjectSort !== "manual" || lastPointerHandle !== "subject") {
                     e.preventDefault();
