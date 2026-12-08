@@ -11,6 +11,7 @@ A calm, offline-first to-do list, calendar, and project planner built with plain
 - **Repeating Tasks & Daily Notes**: Store a single canonical repeating task (`daily`, `weekdays`, `weekly`, `monthly`, or `custom` days) with per-date completion tracking, plus a per-date **Daily Notes** box below the task list.
 - **Month & Week Calendar + Weekly Stats**: Switch between Month and Week views, inspect daily progress dots, track current and best streaks, and view weekly completed count and completion rate. Unfinished non-repeating tasks from past dates automatically roll over to Today (with Undo) or appear in the overdue banner.
 - **Planner Studio, Templates & AI Plan Import**: Build multi-step project roadmaps synced directly to calendar dates, reuse custom or starter templates, or use **Import Planner** to copy an AI prompt and import structured JSON plans from any AI assistant.
+- **Test Series Tracker**: Manage multiple test series and subjects, log scores, dates, status, ranks/percentiles, and mistake logs, set subject targets and overall goals, view inline SVG progress charts, score heatmaps, weekly test streaks, compare tests side-by-side, track syllabus coverage, auto-schedule `+2`/`+7` day revision tasks, and export to Markdown or CSV.
 - **Optional Cloud Sync**: Works 100% locally offline by default. Optionally sign in under **Account & Cloud Sync** to sync tasks, plans, templates, and settings between the browser extension and web/PWA via Supabase.
 - **Customization, Quick Links & Backups**: Automatic light/dark theme, 6 accent color presets, Sunday/Monday week start, 12/24-hour clock format, editable favorite-site Quick Links bar, JSON backup export/import, Markdown (`.md`) export, and a weekly backup reminder.
 
@@ -83,8 +84,8 @@ Example: `"Design review tomorrow 3pm #work !high"`
 
 ## Architecture & Storage
 
-- **Zero Dependencies & Lazy Loading**: Core boot loads immediately, while secondary modules (`planner.js`, `planner-import.js`, `cmd-palette.js`, `settings-modal.js`, and `sync.js`) are dynamically imported on demand.
-- **Storage Layer (`storage.js`)**: Automatically uses `chrome.storage.local` in extension mode and `localStorage` in web/PWA mode, with schema validation, versioned migrations (`v0`–`v11`), and live cross-tab synchronization.
+- **Zero Dependencies & Lazy Loading**: Core boot loads immediately, while secondary modules (`planner.js`, `planner-import.js`, `tests.js`, `cmd-palette.js`, `settings-modal.js`, and `sync.js`) are dynamically imported on demand.
+- **Storage Layer (`storage.js`)**: Automatically uses `chrome.storage.local` in extension mode and `localStorage` in web/PWA mode, with schema validation, versioned migrations (`v0`–`v12`), and live cross-tab synchronization.
 - **Privacy**: Local-first with no analytics or tracking. Cloud sync only activates when you explicitly sign in.
 
 ---
@@ -100,7 +101,7 @@ Example: `"Design review tomorrow 3pm #work !high"`
 ├── styles.css        # Minimalist light/dark theme, accent presets, and responsive layout
 ├── keys.js           # Shared localStorage key constants loaded before paint
 ├── theme.js          # Pre-paint script in <head> to apply theme & accent without flash
-├── storage.js        # Async storage adapter, schema migrations (v11), and sanitizers
+├── storage.js        # Async storage adapter, schema migrations (v12), and sanitizers
 ├── sync.js           # Lazy-loaded Supabase cloud sync engine (session-gated)
 ├── dates.js          # Local-timezone-safe date formatting and range utilities
 ├── parser.js         # Natural language quick-add parser
@@ -108,6 +109,7 @@ Example: `"Design review tomorrow 3pm #work !high"`
 ├── calendar.js       # Month/Week calendar rendering, drag-drop targets, and weekly stats
 ├── planner.js        # Lazy-loaded multi-step plans, templates, and calendar sync
 ├── planner-import.js # Lazy-loaded JSON AI-plan parser & prompt generator
+├── tests.js          # Lazy-loaded Test Series tracker, insights, SVG charts, and exports
 ├── cmd-palette.js    # Lazy-loaded Ctrl/Cmd+K command palette module
 ├── settings-modal.js # Lazy-loaded preferences modal module
 ├── main.js           # App controller, quick links, and boot orchestration

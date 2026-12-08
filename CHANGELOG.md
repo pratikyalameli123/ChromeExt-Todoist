@@ -18,6 +18,7 @@ All notable changes to this project are documented in this file.
 - **Incremental DOM & Render Caching**: Added single-row task DOM updates (`replaceTaskRow`), cached month repeat expansion maps in `tasks.js`, cached search matches, skipped redundant `calendar.js` rebuilds via `markDirty()`, updated only countdown text in the Pomodoro bar, and aligned greeting updates to minute boundaries.
 
 ### Added
+- **Test Series Page (v12)**: Added a lazy-loaded `Tests` tab (`tests.js`) with multiple test series, subject tables (scores, dates, statuses, countdowns, targets, inline editing, duplicate/drag-reorder), expandable test detail panels (rank, percentile, notes, mistake log with weak-topics checklist linking), syllabus checklist with progress bar, inline SVG progress charts, score heatmap, overall summary strip with trend and weekly streak, goal banner, side-by-side test comparison modal, upcoming test diamond markers on the calendar (`calendar.js`), automatic `+2`/`+7` day revision reminders, Markdown/CSV exports, and `storage.js` v12 migration.
 - **Empty-State Tips & Onboarding Hint (v11)**: Added rotating productivity tips on empty future/today lists and a dismissible first-run quick-start hint (`storage.js` v11 migration).
 - **Search Filters**: Added search filter controls for tag, priority, done/active status, and date range (`From` → `To`) when searching.
 - **Daily Notes Box (v10)**: Added a per-date daily notes box below the task list (auto-saved, read-only on past dates, included in Markdown export; `storage.js` v10 migration).

@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="icons/icon128.png">
     <link rel="manifest" href="app.webmanifest">
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter-400.woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=19">
+    <link rel="stylesheet" href="styles.css?v=22">
     <script src="keys.js"></script>
     <script src="theme.js"></script>
 </head>
@@ -664,6 +664,54 @@
                     <button class="btn-solid-sm" type="submit">Copy</button>
                 </div>
             </form>
+        </div>
+    </div>
+
+    <!-- Push Test Topic to Calendar Modal -->
+    <div id="test-push-modal-backdrop" class="modal-backdrop" hidden>
+        <div class="modal-card modal-card-sm" role="dialog" aria-modal="true" aria-labelledby="test-push-title">
+            <div class="modal-header">
+                <h2 id="test-push-title" class="modal-title">Add to Calendar</h2>
+                <button id="test-push-close-btn" class="row-action-btn" type="button" aria-label="Close">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <form id="test-push-form" class="copy-date-form">
+                <p id="test-push-label" class="copy-date-task-label"></p>
+                <div class="copy-date-row">
+                    <input id="test-push-input" class="field-pill" type="date" required aria-label="Target date">
+                    <button class="btn-solid-sm" type="submit">Add</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Compare Tests Modal -->
+    <div id="test-compare-modal-backdrop" class="modal-backdrop" hidden>
+        <div class="modal-card modal-card-lg" role="dialog" aria-modal="true" aria-labelledby="test-compare-title">
+            <div class="modal-header">
+                <h2 id="test-compare-title" class="modal-title">Compare Tests</h2>
+                <button id="test-compare-close-btn" class="row-action-btn" type="button" aria-label="Close compare tests">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                    </svg>
+                </button>
+            </div>
+            <div class="ts-compare-controls">
+                <label class="ts-compare-pick">
+                    <span>Test A</span>
+                    <select id="test-compare-select-a" class="field-pill" aria-label="First test to compare"></select>
+                </label>
+                <label class="ts-compare-pick">
+                    <span>Test B</span>
+                    <select id="test-compare-select-b" class="field-pill" aria-label="Second test to compare"></select>
+                </label>
+            </div>
+            <div id="test-compare-body" class="ts-compare-body"></div>
         </div>
     </div>
 
