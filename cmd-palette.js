@@ -90,6 +90,11 @@ export function createCommandPaletteModule(ctx) {
                 run: () => ctx.switchView("planner")
             },
             {
+                label: "Switch to Tests view",
+                hint: "View",
+                run: () => ctx.switchView("tests")
+            },
+            {
                 label: `Toggle Calendar ${state.calView === "month" ? "Week" : "Month"} view`,
                 hint: "Calendar",
                 run: () => {

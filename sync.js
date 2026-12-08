@@ -28,7 +28,8 @@ function hasUserContent(data) {
     const hasTasks = tasks.some((k) => Array.isArray(data.tasks[k]) && data.tasks[k].length > 0);
     const hasPlans = Array.isArray(data.plans) && data.plans.length > 0;
     const notes = data.settings && data.settings.dailyNotes ? Object.keys(data.settings.dailyNotes) : [];
-    return hasTasks || hasPlans || notes.length > 0;
+    const hasTests = Array.isArray(data.testSeries) && data.testSeries.some((s) => s && Array.isArray(s.subjects) && s.subjects.length > 0);
+    return hasTasks || hasPlans || notes.length > 0 || hasTests;
 }
 
 export function createSyncModule(hooks = {}) {

@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="icons/icon128.png">
     <link rel="manifest" href="app.webmanifest">
     <link rel="preload" as="font" type="font/woff2" href="fonts/inter-400.woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=18">
+    <link rel="stylesheet" href="styles.css?v=19">
     <script src="keys.js"></script>
     <script src="theme.js"></script>
 </head>
@@ -29,7 +29,7 @@
             </div>
 
             <nav id="navbar-tabs" class="navbar-tabs segmented-control" aria-label="Primary navigation">
-                <button class="nav-tab segmented-btn is-active" type="button" data-view="tasks" aria-current="page">
+                <button class="nav-tab segmented-btn is-active" type="button" data-view="tasks" aria-current="page" aria-label="Tasks">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polyline points="9 11 12 14 22 4"></polyline>
@@ -37,7 +37,7 @@
                     </svg>
                     <span>Tasks</span>
                 </button>
-                <button class="nav-tab segmented-btn" type="button" data-view="planner">
+                <button class="nav-tab segmented-btn" type="button" data-view="planner" aria-label="Planner">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
@@ -47,6 +47,15 @@
                     </svg>
                     <span>Planner</span>
                     <span id="nav-plans-badge" class="nav-badge" hidden>0</span>
+                </button>
+                <button class="nav-tab segmented-btn" type="button" data-view="tests" aria-label="Tests">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                        <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                        <path d="m9 14 2 2 4-4"></path>
+                    </svg>
+                    <span>Tests</span>
                 </button>
             </nav>
 
@@ -437,6 +446,10 @@
             </aside>
 
             <div id="plan-editor-container"></div>
+        </section>
+
+        <section id="tests-view" class="tests-view" aria-label="Test Series" hidden>
+            <div id="tests-root" class="tests-root"></div>
         </section>
 
         <footer class="app-footer">Made By Pratik Y</footer>

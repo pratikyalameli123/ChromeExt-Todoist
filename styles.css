@@ -3068,7 +3068,8 @@ button {
     }
 
     .workspace.is-view-entering,
-    .planner-view.is-view-entering {
+    .planner-view.is-view-entering,
+    .tests-view.is-view-entering {
         animation: viewFadeSlideIn var(--ease-med) both;
     }
 
@@ -4271,4 +4272,319 @@ button {
     color: var(--text-muted);
     letter-spacing: 0.04em;
     user-select: none;
+}
+
+/* ==========================================================================
+   Test Series Page
+   ========================================================================== */
+.tests-view {
+    flex: 1;
+}
+
+.tests-view[hidden] {
+    display: none;
+}
+
+.tests-root {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.ts-topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    flex-wrap: wrap;
+}
+
+.ts-page-title {
+    margin: 0;
+}
+
+.ts-subjects-list {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.ts-empty {
+    padding: var(--space-5);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-3);
+}
+
+.ts-empty-text {
+    margin: 0;
+    color: var(--text-muted);
+    font-size: var(--text-body);
+}
+
+.ts-subject {
+    padding: 0;
+    overflow: hidden;
+}
+
+.ts-table-wrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.ts-table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.ts-subject-head {
+    background-color: var(--surface-subtle);
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--border);
+}
+
+.ts-subject-head-inner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+}
+
+.ts-subject-head-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    flex-shrink: 0;
+}
+
+.ts-subject-name {
+    font-family: var(--font-display);
+    font-size: var(--text-section);
+    font-weight: 700;
+    color: var(--text);
+}
+
+.ts-subject-avg {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+}
+
+.ts-col-headers th {
+    padding: var(--space-2) var(--space-4);
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+}
+
+.ts-col-actions,
+.ts-cell-actions {
+    width: 48px;
+    text-align: right;
+}
+
+.ts-table tbody td {
+    padding: var(--space-2) var(--space-4);
+    border-bottom: 1px solid var(--border);
+    vertical-align: middle;
+}
+
+.ts-table tbody tr.ts-add-row td {
+    border-bottom: none;
+    padding: var(--space-2) var(--space-4);
+}
+
+.ts-inline-text {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+    padding: 4px 2px;
+    text-align: left;
+    color: var(--text);
+    font-weight: 500;
+    cursor: text;
+    border-radius: var(--radius-sm);
+    text-decoration: underline dotted transparent;
+    text-underline-offset: 4px;
+    transition: text-decoration-color var(--ease), color var(--ease);
+}
+
+.ts-inline-text:hover,
+.ts-inline-text:focus-visible {
+    text-decoration-color: var(--text-muted);
+}
+
+.ts-inline-input {
+    width: 100%;
+    min-width: 140px;
+    min-height: 36px;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--accent);
+    background-color: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+}
+
+.ts-marks-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+.ts-num {
+    width: 72px;
+    min-height: 36px;
+    padding: 4px 8px;
+    text-align: right;
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+}
+
+.ts-marks-sep {
+    color: var(--text-muted);
+}
+
+.ts-pct {
+    font-family: var(--font-mono);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.ts-add-test-btn {
+    width: 100%;
+    min-height: 36px;
+    padding: 6px var(--space-2);
+    border-radius: var(--radius-sm);
+    text-align: left;
+    font-size: var(--text-body);
+    font-weight: 500;
+    color: var(--accent-text);
+    transition: background-color var(--ease);
+}
+
+.ts-add-test-btn:hover {
+    background-color: var(--accent-soft);
+}
+
+.ts-tasks {
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    border-top: 1px solid var(--border);
+    background-color: var(--surface-subtle);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+}
+
+.ts-tasks-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.ts-tasks-title {
+    margin: 0;
+    font-size: var(--text-body);
+    font-weight: 600;
+    color: var(--text);
+}
+
+.ts-tasks-count {
+    font-family: var(--font-mono);
+    font-size: var(--text-caption);
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.ts-tasks-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ts-task-item {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 4px var(--space-2);
+    border-radius: var(--radius-sm);
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+}
+
+.ts-task-item.is-done {
+    opacity: 0.72;
+}
+
+.ts-task-check {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
+.ts-task-text {
+    flex: 1;
+    min-width: 0;
+    font-size: var(--text-body);
+    word-break: break-word;
+}
+
+.ts-task-item.is-done .ts-task-text {
+    text-decoration: line-through;
+    color: var(--text-faint);
+}
+
+.ts-task-add-row {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin-top: var(--space-1);
+}
+
+.ts-task-add-input {
+    flex: 1;
+    min-width: 0;
+    min-height: 36px;
+    padding: 6px 12px;
+}
+
+.ts-task-add-btn {
+    min-height: 36px;
+}
+
+@media (max-width: 480px) {
+    .navbar-tabs .nav-tab span:not(.nav-badge) {
+        display: none;
+    }
+
+    .ts-subject-head,
+    .ts-col-headers th,
+    .ts-table tbody td,
+    .ts-table tbody tr.ts-add-row td,
+    .ts-tasks {
+        padding-left: var(--space-3);
+        padding-right: var(--space-3);
+    }
+
+    .ts-num {
+        width: 60px;
+    }
 }

@@ -19,9 +19,11 @@ const initialToday = getTodayKey();
 const initialDateObj = fromDateKey(initialToday);
 
 const state = {
-    data: { version: 1, tasks: {}, plans: [], templates: [], settings: {} },
+    data: { version: 1, tasks: {}, plans: [], templates: [], testSeries: [], settings: {} },
     plans: [],
     templates: [],
+    testSeries: [],
+    activeSeriesId: null,
     activeView: "tasks",
     activePlanId: null,
     selectedDate: initialToday,
@@ -54,6 +56,8 @@ const dom = {
     templatesSummaryLabel: document.getElementById("templates-summary-label"),
     tasksView: document.getElementById("tasks-view"),
     plannerView: document.getElementById("planner-view"),
+    testsView: document.getElementById("tests-view"),
+    testsRoot: document.getElementById("tests-root"),
     newPlanBtn: document.getElementById("new-plan-btn"),
     importPlanBtn: document.getElementById("import-plan-btn"),
     plansList: document.getElementById("plans-list"),
@@ -221,7 +225,8 @@ const ctx = {
     calculateCompletionStreak: (...args) => tasksMod.calculateCompletionStreak(...args),
     calculateBestStreak: (...args) => tasksMod.calculateBestStreak(...args),
     updateCalendarDayIndicator: (...args) => calendarMod.updateCalendarDayIndicator(...args),
-    renderCalendar: (...args) => calendarMod.renderCalendar(...args)
+    renderCalendar: (...args) => calendarMod.renderCalendar(...args),
+    downloadTextFile
 };
 
 const tasksMod = createTasksModule(ctx);
@@ -229,6 +234,8 @@ const calendarMod = createCalendarModule(ctx);
 
 let plannerMod = null;
 let plannerModPromise = null;
+let testsMod = null;
+let testsModPromise = null;
 let syncMod = null;
 let syncModPromise = null;
 let cmdMod = null;
@@ -284,6 +291,19 @@ function ensurePlannerMod() {
         });
     }
     return plannerModPromise;
+}
+
+function ensureTestsMod() {
+    if (testsMod) return Promise.resolve(testsMod);
+    if (!testsModPromise) {
+        testsModPromise = import("./tests.js").then(({ createTestsModule }) => {
+            const mod = createTestsModule(ctx);
+            mod.bindTestsEvents();
+            testsMod = mod;
+            return mod;
+        });
+    }
+    return testsModPromise;
 }
 
 function renderSyncStatus(status) {
@@ -545,6 +565,7 @@ const ExtensionBridge = {
 function syncPlansIntoDataset() {
     state.data.plans = Array.isArray(state.plans) ? state.plans : [];
     state.data.templates = Array.isArray(state.templates) ? state.templates : [];
+    state.data.testSeries = Array.isArray(state.testSeries) ? state.testSeries : [];
     ExtensionBridge.updateBadge();
 }
 
@@ -720,13 +741,13 @@ function triggerViewEnterAnimation(el) {
 }
 
 async function switchView(viewName) {
-    const nextView = viewName === "planner" ? "planner" : "tasks";
+    const nextView = viewName === "planner" ? "planner" : viewName === "tests" ? "tests" : "tasks";
     const changed = state.activeView !== nextView;
     state.activeView = nextView;
-    const isPlanner = state.activeView === "planner";
 
-    dom.tasksView.hidden = isPlanner;
-    dom.plannerView.hidden = !isPlanner;
+    dom.tasksView.hidden = nextView !== "tasks";
+    dom.plannerView.hidden = nextView !== "planner";
+    dom.testsView.hidden = nextView !== "tests";
 
     const tabs = dom.navbarTabs.querySelectorAll(".nav-tab");
     for (const tab of tabs) {
@@ -736,7 +757,7 @@ async function switchView(viewName) {
         else tab.removeAttribute("aria-current");
     }
 
-    if (isPlanner) {
+    if (nextView === "planner") {
         if (!plannerMod) {
             renderPlannerSkeleton();
         }
@@ -744,6 +765,11 @@ async function switchView(viewName) {
         if (state.activeView !== "planner") return;
         mod.renderPlanner();
         if (changed) triggerViewEnterAnimation(dom.plannerView);
+    } else if (nextView === "tests") {
+        const mod = await ensureTestsMod();
+        if (state.activeView !== "tests") return;
+        mod.renderTests();
+        if (changed) triggerViewEnterAnimation(dom.testsView);
     } else {
         calendarMod.renderCalendar();
         tasksMod.renderTaskList();
@@ -1098,7 +1124,9 @@ function bindEvents() {
                 state.data = imported;
                 state.plans = Array.isArray(imported.plans) ? imported.plans : [];
                 state.templates = Array.isArray(imported.templates) ? imported.templates : [];
+                state.testSeries = Array.isArray(imported.testSeries) ? imported.testSeries : [];
                 state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
+                state.activeSeriesId = state.testSeries.length > 0 ? state.testSeries[0].id : null;
                 tasksMod.markDirty();
                 const dateCount = tasksMod.getAllDateKeys().length;
                 const rolled = tasksMod.rolloverUnfinishedPastTasks(getTodayKey());
@@ -1108,6 +1136,9 @@ function bindEvents() {
                 if (state.activeView === "planner") {
                     const mod = await ensurePlannerMod();
                     mod.renderPlanner();
+                } else if (state.activeView === "tests") {
+                    const mod = await ensureTestsMod();
+                    mod.renderTests();
                 } else {
                     calendarMod.renderCalendar();
                     tasksMod.renderTaskList();
@@ -1214,7 +1245,7 @@ function bindEvents() {
             return;
         }
 
-        if (state.activeView === "planner") {
+        if (state.activeView !== "tasks") {
             return;
         }
 
@@ -1286,8 +1317,12 @@ function applyLoadedDatasetToState(fresh) {
     state.data = fresh;
     state.plans = Array.isArray(fresh.plans) ? fresh.plans : [];
     state.templates = Array.isArray(fresh.templates) ? fresh.templates : [];
+    state.testSeries = Array.isArray(fresh.testSeries) ? fresh.testSeries : [];
     if (!state.plans.some((p) => p.id === state.activePlanId)) {
         state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
+    }
+    if (!state.testSeries.some((s) => s.id === state.activeSeriesId)) {
+        state.activeSeriesId = state.testSeries.length > 0 ? state.testSeries[0].id : null;
     }
     state.editingTaskId = null;
     state.editingTaskDate = null;
@@ -1298,6 +1333,8 @@ function applyLoadedDatasetToState(fresh) {
     ExtensionBridge.updateBadge();
     if (state.activeView === "planner") {
         ensurePlannerMod().then((mod) => mod.renderPlanner());
+    } else if (state.activeView === "tests") {
+        ensureTestsMod().then((mod) => mod.renderTests());
     } else {
         calendarMod.renderCalendar();
         tasksMod.renderTaskList();
@@ -1321,7 +1358,9 @@ async function init() {
     state.data = loadedDataset;
     state.plans = Array.isArray(loadedDataset.plans) ? loadedDataset.plans : [];
     state.templates = Array.isArray(loadedDataset.templates) ? loadedDataset.templates : [];
+    state.testSeries = Array.isArray(loadedDataset.testSeries) ? loadedDataset.testSeries : [];
     state.activePlanId = state.plans.length > 0 ? state.plans[0].id : null;
+    state.activeSeriesId = state.testSeries.length > 0 ? state.testSeries[0].id : null;
 
     ExtensionBridge.initSaveTabAction();
     applySettings();

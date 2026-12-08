@@ -2,10 +2,10 @@
    FILE: storage.js
    Extension-Ready Async Storage Layer
    Exposes ONLY: load(), save(data), exportData(), importData(json), onExternalChange(callback)
-   Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], settings: {} }
+   Data shape: { version: 1, tasks: { "YYYY-MM-DD": [...] }, plans: [], templates: [], testSeries: [], settings: {} }
    ========================================================================== */
 
-const CURRENT_VERSION = 11;
+const CURRENT_VERSION = 12;
 const STORAGE_KEY = "minimalist_todo_data_v2";
 const LEGACY_STORAGE_KEY = "minimalist_todo_data_v1";
 const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -14,6 +14,8 @@ const VALID_PRIORITIES = new Set(["low", "medium", "high"]);
 const VALID_REPEAT_TYPES = new Set(["none", "daily", "weekly", "monthly", "weekdays", "custom"]);
 const VALID_ACCENTS = new Set(["blue", "emerald", "violet", "amber", "rose", "slate"]);
 const VALID_SORT_MODES = new Set(["manual", "priority", "time", "title"]);
+const VALID_TEST_STATUS = new Set(["upcoming", "attempted", "analysed"]);
+const VALID_MISTAKE_REASONS = new Set(["concept", "silly", "time", "other"]);
 const SAFE_ID_RE = /^[a-zA-Z0-9_-]{1,64}$/;
 const FORBIDDEN_KEYS = new Set(["__proto__", "constructor", "prototype", "_originDate", "_isRepeatOccurrence"]);
 
@@ -119,6 +121,7 @@ function createEmptyDataset() {
         tasks: {},
         plans: [],
         templates: [],
+        testSeries: [],
         settings: sanitizeSettings({})
     };
 }
@@ -350,6 +353,113 @@ function sanitizeTemplate(raw) {
     };
 }
 
+function cleanStr(v, max, fallback = "") {
+    if (typeof v !== "string") return fallback;
+    const trimmed = v.trim().slice(0, max);
+    return trimmed || fallback;
+}
+
+function cleanNum(v, min, max) {
+    if (v === null || v === undefined || typeof v === "boolean") return null;
+    if (typeof v === "string" && v.trim() === "") return null;
+    const n = Number(v);
+    if (!Number.isFinite(n)) return null;
+    return Math.min(max, Math.max(min, n));
+}
+
+function sanitizeMistake(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const text = cleanStr(raw.text, 300, "");
+    if (!text) return null;
+    return {
+        id: sanitizeId(raw.id, "mk"),
+        text,
+        reason: VALID_MISTAKE_REASONS.has(raw.reason) ? raw.reason : "other",
+        fix: cleanStr(raw.fix, 300, "")
+    };
+}
+
+function sanitizeTest(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const parsedTotal = cleanNum(raw.total, 0.01, 100000);
+    const total = parsedTotal !== null ? parsedTotal : 100;
+    let obtained = cleanNum(raw.obtained, 0, 100000);
+    if (obtained !== null && obtained > total) obtained = total;
+    const rawRank = cleanNum(raw.rank, 1, 1000000000);
+    const rank = rawRank !== null ? Math.max(1, Math.round(rawRank)) : null;
+
+    return {
+        id: sanitizeId(raw.id, "tt"),
+        name: cleanStr(raw.name, 120, "New Test"),
+        date: isValidDateKey(raw.date) ? raw.date : "",
+        status: VALID_TEST_STATUS.has(raw.status) ? raw.status : "upcoming",
+        obtained,
+        total,
+        rank,
+        percentile: cleanNum(raw.percentile, 0, 100),
+        notes: cleanStr(raw.notes, 2000, ""),
+        mistakes: Array.isArray(raw.mistakes)
+            ? raw.mistakes.slice(0, 100).map(sanitizeMistake).filter(Boolean)
+            : [],
+        revisionScheduled: Boolean(raw.revisionScheduled)
+    };
+}
+
+function sanitizeSubjectTodo(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const text = cleanStr(raw.text, 300, "");
+    if (!text) return null;
+    const fromTestId = typeof raw.fromTestId === "string" && SAFE_ID_RE.test(raw.fromTestId) ? raw.fromTestId : "";
+    return {
+        id: sanitizeId(raw.id, "td"),
+        text,
+        done: Boolean(raw.done),
+        fromTestId
+    };
+}
+
+function sanitizeSyllabusItem(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const title = cleanStr(raw.title, 200, "");
+    if (!title) return null;
+    return {
+        id: sanitizeId(raw.id, "sy"),
+        title,
+        done: Boolean(raw.done)
+    };
+}
+
+function sanitizeSubject(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    return {
+        id: sanitizeId(raw.id, "sb"),
+        name: cleanStr(raw.name, 80, "New Subject"),
+        targetPct: cleanNum(raw.targetPct, 0, 100),
+        tests: Array.isArray(raw.tests)
+            ? raw.tests.slice(0, 200).map(sanitizeTest).filter(Boolean)
+            : [],
+        todos: Array.isArray(raw.todos)
+            ? raw.todos.slice(0, 500).map(sanitizeSubjectTodo).filter(Boolean)
+            : [],
+        syllabus: Array.isArray(raw.syllabus)
+            ? raw.syllabus.slice(0, 500).map(sanitizeSyllabusItem).filter(Boolean)
+            : []
+    };
+}
+
+function sanitizeSeries(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    return {
+        id: sanitizeId(raw.id, "ts"),
+        name: cleanStr(raw.name, 80, "My Test Series"),
+        goalPct: cleanNum(raw.goalPct, 0, 100),
+        autoRevision: raw.autoRevision !== false,
+        subjects: Array.isArray(raw.subjects)
+            ? raw.subjects.slice(0, 50).map(sanitizeSubject).filter(Boolean)
+            : []
+    };
+}
+
 function sanitizeTasksMap(rawTasks) {
     const cleanTasks = {};
     if (!rawTasks || typeof rawTasks !== "object" || Array.isArray(rawTasks)) {
@@ -380,6 +490,7 @@ function migrate(raw) {
             tasks: sanitizeTasksMap(raw.tasks),
             plans: Array.isArray(raw.plans) ? raw.plans.map(sanitizePlan).filter(Boolean) : [],
             templates: Array.isArray(raw.templates) ? raw.templates.map(sanitizeTemplate).filter(Boolean) : [],
+            testSeries: Array.isArray(raw.testSeries) ? raw.testSeries.slice(0, 30).map(sanitizeSeries).filter(Boolean) : [],
             settings: sanitizeSettings(raw.settings)
         };
         // Migrate earlier schema versions to CURRENT_VERSION
