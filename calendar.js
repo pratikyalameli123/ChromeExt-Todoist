@@ -58,59 +58,6 @@ export function createCalendarModule(ctx) {
         return ctx.getDaySummary(dateKey, todayKey);
     }
 
-    function getUpcomingTestsOn(dateKey) {
-        const list = [];
-        const allSeries = Array.isArray(state.testSeries) ? state.testSeries : [];
-        for (const series of allSeries) {
-            if (!series || !Array.isArray(series.subjects)) continue;
-            for (const subject of series.subjects) {
-                if (!subject || !Array.isArray(subject.tests)) continue;
-                for (const test of subject.tests) {
-                    if (test && test.status === "upcoming" && test.date === dateKey) {
-                        list.push(`${subject.name}: ${test.name}`);
-                    }
-                }
-            }
-        }
-        return list;
-    }
-
-    function getUpcomingTestsSig() {
-        const parts = [];
-        const allSeries = Array.isArray(state.testSeries) ? state.testSeries : [];
-        for (const series of allSeries) {
-            if (!series || !Array.isArray(series.subjects)) continue;
-            for (const subject of series.subjects) {
-                if (!subject || !Array.isArray(subject.tests)) continue;
-                for (const test of subject.tests) {
-                    if (test && test.status === "upcoming" && test.date) {
-                        parts.push(`${test.date}:${subject.name}:${test.name}`);
-                    }
-                }
-            }
-        }
-        return parts.join("|");
-    }
-
-    function syncTestMarkOnCell(cell, dateKey) {
-        const upcoming = getUpcomingTestsOn(dateKey);
-        const existingMark = cell.querySelector(".cal-test-mark");
-        if (upcoming.length > 0) {
-            cell.classList.add("has-test");
-            cell.setAttribute("title", upcoming.join("\n"));
-            if (!existingMark) {
-                const mark = document.createElement("span");
-                mark.className = "cal-test-mark";
-                mark.setAttribute("aria-hidden", "true");
-                cell.appendChild(mark);
-            }
-        } else {
-            cell.classList.remove("has-test");
-            cell.removeAttribute("title");
-            if (existingMark) existingMark.remove();
-        }
-    }
-
     function updateStatsCard(bestStreak) {
         if (!dom.statWeekDone || !dom.statWeekRate || !dom.statBestStreak) return;
         const todayKey = getTodayKey();
@@ -184,7 +131,6 @@ export function createCalendarModule(ctx) {
             const dotCount = Math.min(status.count, 3);
             dotsWrap.innerHTML = '<span class="cal-dot"></span>'.repeat(dotCount);
         }
-        syncTestMarkOnCell(cell, dateKey);
     }
 
     function buildCalendarCell(dateKey, dayNumber, isOutside, todayKey) {
@@ -222,7 +168,6 @@ export function createCalendarModule(ctx) {
             dotsWrap.appendChild(dot);
         }
         btn.appendChild(dotsWrap);
-        syncTestMarkOnCell(btn, dateKey);
 
         return btn;
     }
@@ -232,8 +177,7 @@ export function createCalendarModule(ctx) {
         const weekStart = getWeekStart();
         const rev = typeof ctx.getTasksRevision === "function" ? ctx.getTasksRevision() : -1;
         const weekAnchor = state.calView === "week" ? state.selectedDate : "";
-        const testSig = getUpcomingTestsSig();
-        const calSig = `${state.calView}|${state.viewYear}|${state.viewMonth}|${weekAnchor}|${weekStart}|${todayKey}|${rev}|${testSig}`;
+        const calSig = `${state.calView}|${state.viewYear}|${state.viewMonth}|${weekAnchor}|${weekStart}|${todayKey}|${rev}`;
         if ((!options || !options.force) && calSig === lastCalRenderSig) {
             syncSelectedDateHighlight();
             return;
