@@ -1656,6 +1656,13 @@ export function createTestsModule(ctx) {
                 const testPct = pct(test);
                 const countdownHtml = renderCountdownBadge(test, todayKey);
                 const isExpanded = expandedTests.has(test.id);
+                const testStatus = VALID_STATUSES.has(test.status) ? test.status : "upcoming";
+                const statusLabel = testStatus === "analysed" ? "Analysed" : (testStatus === "attempted" ? "Attempted" : "Upcoming");
+                const obtainedLabel = test.obtained !== null && test.obtained !== undefined
+                    ? (Number.isInteger(test.obtained) ? String(test.obtained) : Number(test.obtained).toFixed(2).replace(/\.?0+$/, ""))
+                    : "--";
+                const totalLabel = Number.isFinite(Number(test.total)) ? Number(test.total).toFixed(2) : "100.00";
+                const scoreLabel = `${obtainedLabel} / ${totalLabel}`;
                 const testMoveControlsHtml = isTestManual
                     ? `
                       <span class="ts-drag-handle" data-drag-kind="test" aria-hidden="true" title="Drag to reorder">&#8942;&#8942;</span>
@@ -1667,8 +1674,14 @@ export function createTestsModule(ctx) {
                     : "";
 
                 return `
-                  <tr class="ts-test-row${testPct !== null ? " is-scored" : ""}" data-test-id="${escapeHtml(test.id)}"${isTestManual ? ' draggable="true"' : ""}>
+                  <tr class="ts-test-row${testPct !== null ? " is-scored" : ""}${isExpanded ? " is-expanded" : ""}" data-test-id="${escapeHtml(test.id)}"${isTestManual ? ' draggable="true"' : ""}>
                     <td>
+                      <button type="button" class="ts-mobile-row-btn" data-action="toggle-test" aria-expanded="${isExpanded ? "true" : "false"}">
+                        <span class="ts-mobile-dot is-${testStatus}" aria-hidden="true"></span>
+                        <span class="ts-mobile-name">${escapeHtml(test.name)}</span>
+                        <span class="ts-mobile-status is-${testStatus}">${statusLabel}</span>
+                        <span class="ts-mobile-score">${escapeHtml(scoreLabel)}</span>
+                      </button>
                       <div class="ts-name-cell">
                         ${testMoveControlsHtml}
                         <button type="button" class="row-action-btn ts-chevron-btn${isExpanded ? " is-expanded" : ""}" data-action="toggle-test" aria-expanded="${isExpanded ? "true" : "false"}" aria-label="Show test details">${CHEVRON_RIGHT_SVG}</button>
@@ -1727,12 +1740,16 @@ export function createTestsModule(ctx) {
           <article class="surface-card ts-subject" data-subject-id="${escapeHtml(subject.id)}">
             <div class="ts-subject-head"${isSubjectManual ? ' draggable="true"' : ""}>
               <div class="ts-subject-head-inner">
-                <div class="ts-name-cell">
-                  ${subjectMoveControlsHtml}
-                  <button type="button" class="ts-inline-text ts-subject-name" data-action="edit-subject-name">${escapeHtml(subject.name)}</button>
+                <div class="ts-subject-head-top">
+                  <div class="ts-name-cell">
+                    ${subjectMoveControlsHtml}
+                    <button type="button" class="ts-inline-text ts-subject-name" data-action="edit-subject-name">${escapeHtml(subject.name)}</button>
+                  </div>
+                  <button type="button" class="ts-head-add-btn" data-action="add-test">+ Add test</button>
                 </div>
                 <div class="ts-subject-head-meta">
                   <button type="button" class="ts-target-btn" data-action="edit-subject-target">${escapeHtml(targetLabel)}</button>
+                  <span class="ts-subject-tests-count">${rawTests.length} test${rawTests.length === 1 ? "" : "s"}</span>
                   <span class="ts-subject-avg">Avg ${escapeHtml(formatPct(avg))}</span>
                   <button type="button" class="row-action-btn" data-action="duplicate-subject" aria-label="Duplicate subject" title="Duplicate subject">${DUPLICATE_ICON_SVG}</button>
                   <button type="button" class="row-action-btn is-danger" data-action="delete-subject" aria-label="Delete subject" title="Delete subject">${TRASH_ICON_SVG}</button>
@@ -1778,6 +1795,14 @@ export function createTestsModule(ctx) {
             </div>
 
             ${renderSyllabusSection(subject)}
+
+            <div class="ts-subject-mobile-footer">
+              <span class="ts-subject-avg">Avg ${escapeHtml(formatPct(avg))}</span>
+              <div class="ts-subject-mobile-footer-actions">
+                <button type="button" class="btn-secondary-text" data-action="duplicate-subject">Duplicate</button>
+                <button type="button" class="btn-secondary-text is-danger" data-action="delete-subject">Delete subject</button>
+              </div>
+            </div>
           </article>
         `;
     }
@@ -2416,6 +2441,9 @@ export function createTestsModule(ctx) {
                     revisionScheduled: false
                 };
                 subject.tests.push(newTest);
+                if (typeof window !== "undefined" && window.innerWidth <= 640) {
+                    expandedTests.add(newTest.id);
+                }
                 ctx.scheduleSave();
                 renderTests();
                 const testRow = dom.testsRoot.querySelector(`[data-subject-id="${CSS.escape(subjectId)}"] tr[data-test-id="${CSS.escape(newTest.id)}"]:not(.ts-detail-row)`);

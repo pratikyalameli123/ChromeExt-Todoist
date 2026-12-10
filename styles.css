@@ -5039,6 +5039,17 @@ button {
     gap: var(--space-3);
 }
 
+.ts-subject-head-top {
+    display: contents;
+}
+
+.ts-head-add-btn,
+.ts-subject-tests-count,
+.ts-mobile-row-btn,
+.ts-subject-mobile-footer {
+    display: none;
+}
+
 .ts-subject-head-meta {
     display: inline-flex;
     align-items: center;
@@ -6330,17 +6341,89 @@ tr.ts-test-row.ts-drop-after td {
 
     .ts-subject-head {
         padding: 14px 14px 12px;
+        border-bottom: none;
     }
 
     .ts-subject-head-inner {
-        flex-wrap: wrap;
-        gap: var(--space-2);
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+    }
+
+    .ts-subject-head-top {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 10px;
+    }
+
+    .ts-subject-head .ts-name-cell {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .ts-subject-head .ts-drag-handle,
+    .ts-subject-head .ts-move-btns {
+        display: none;
+    }
+
+    .ts-subject-name {
+        font-size: 16px;
+        line-height: 22px;
+        font-weight: 700;
+        min-height: 0;
+        padding: 0;
+    }
+
+    .ts-head-add-btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        min-height: 30px;
+        padding: 4px 12px;
+        border-radius: 8px;
+        background-color: var(--surface-subtle);
+        border: 1px solid var(--border-strong);
+        color: var(--accent);
+        font-size: 12px;
+        font-weight: 600;
+        transition: background-color var(--ease), border-color var(--ease);
+    }
+
+    .ts-head-add-btn:hover {
+        background-color: var(--accent-soft);
+        border-color: var(--accent);
     }
 
     .ts-subject-head-meta {
         width: 100%;
         justify-content: flex-start;
         flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .ts-subject-head-meta .ts-target-btn {
+        min-height: 24px;
+        padding: 2px 10px;
+        font-size: 11px;
+        font-weight: 600;
+        background-color: var(--accent-soft);
+        border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+        color: var(--accent-text);
+    }
+
+    .ts-subject-tests-count {
+        display: inline;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--text-muted);
+    }
+
+    .ts-subject-head-meta .ts-subject-avg,
+    .ts-subject-head-meta [data-action="duplicate-subject"],
+    .ts-subject-head-meta [data-action="delete-subject"] {
+        display: none;
     }
 
     .ts-table-wrap {
@@ -6359,16 +6442,21 @@ tr.ts-test-row.ts-drop-after td {
     }
 
     .ts-table tbody tr.ts-test-row {
+        display: block;
+        padding: 0;
+        margin: 0 12px 8px;
+        border-radius: 10px;
+        background-color: var(--surface-subtle);
+        border: 1px solid var(--border);
+    }
+
+    .ts-table tbody tr.ts-test-row.is-expanded {
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         gap: 8px;
         align-items: center;
-        padding: 10px 12px;
-        margin: 8px 12px 0;
-        border-radius: var(--radius-sm);
-        background-color: var(--surface-subtle);
-        border: 1px solid var(--border);
-        border-bottom: 1px solid var(--border);
+        padding: 8px 12px 12px;
+        border-color: color-mix(in srgb, var(--accent) 42%, var(--border));
     }
 
     .ts-table tbody tr.ts-test-row.is-scored {
@@ -6383,38 +6471,145 @@ tr.ts-test-row.ts-drop-after td {
         min-width: 0;
     }
 
-    .ts-table tbody tr.ts-test-row td:nth-child(1) {
-        grid-column: 1;
-        grid-row: 1;
+    .ts-table tbody tr.ts-test-row:not(.is-expanded) td:nth-child(n+2),
+    .ts-table tbody tr.ts-test-row:not(.is-expanded) .ts-name-cell {
+        display: none;
     }
 
-    .ts-table tbody tr.ts-test-row td:nth-child(6) {
-        grid-column: 2;
+    .ts-mobile-row-btn {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        align-items: center;
+        gap: 10px;
+        width: 100%;
+        min-height: 44px;
+        padding: 8px 12px;
+        text-align: left;
+        border-radius: 10px;
+        color: var(--text);
+    }
+
+    .ts-table tbody tr.ts-test-row.is-expanded td:nth-child(1) {
+        grid-column: 1 / -1;
         grid-row: 1;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .ts-table tbody tr.ts-test-row.is-expanded .ts-mobile-row-btn {
+        padding: 2px 0 8px;
+        min-height: 36px;
+        border-radius: 0;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .ts-mobile-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        flex-shrink: 0;
+        background-color: var(--ts-warn);
+    }
+
+    .ts-mobile-dot.is-attempted {
+        background-color: #60a5fa;
+    }
+
+    .ts-mobile-dot.is-analysed {
+        background-color: var(--ts-good);
+    }
+
+    .ts-mobile-name {
+        font-size: 14px;
+        font-weight: 600;
+        color: var(--text);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .ts-mobile-status {
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 1;
+        padding: 4px 9px;
+        border-radius: 9999px;
+        background-color: var(--ts-warn-soft);
+        color: var(--ts-warn);
+        white-space: nowrap;
+    }
+
+    .ts-mobile-status.is-attempted {
+        background-color: rgba(59, 130, 246, 0.16);
+        color: #93c5fd;
+    }
+
+    .ts-mobile-status.is-analysed {
+        background-color: var(--ts-good-soft);
+        color: var(--ts-good);
+    }
+
+    .ts-mobile-score {
+        font-family: var(--font-sans);
+        font-size: 12.5px;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    .ts-table tbody tr.ts-test-row.is-expanded td:nth-child(2) {
+        grid-column: 1;
+        grid-row: 2;
+    }
+
+    .ts-table tbody tr.ts-test-row.is-expanded td:nth-child(3) {
+        grid-column: 2;
+        grid-row: 2;
+        justify-self: end;
+    }
+
+    .ts-table tbody tr.ts-test-row.is-expanded td:nth-child(4) {
+        grid-column: 1;
+        grid-row: 3;
+    }
+
+    .ts-table tbody tr.ts-test-row.is-expanded td:nth-child(5) {
+        grid-column: 2;
+        grid-row: 3;
+        justify-self: end;
+    }
+
+    .ts-table tbody tr.ts-test-row.is-expanded td:nth-child(6) {
+        grid-column: 2;
+        grid-row: 4;
         width: auto;
         justify-self: end;
     }
 
-    .ts-table tbody tr.ts-test-row td:nth-child(2) {
-        grid-column: 1;
-        grid-row: 2;
+    .ts-table tbody tr.ts-add-row {
+        display: none;
     }
 
-    .ts-table tbody tr.ts-test-row td:nth-child(3) {
-        grid-column: 2;
-        grid-row: 2;
-        justify-self: end;
+    .ts-subject-mobile-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 10px 14px;
+        border-top: 1px solid var(--border);
+        background-color: var(--surface);
     }
 
-    .ts-table tbody tr.ts-test-row td:nth-child(4) {
-        grid-column: 1;
-        grid-row: 3;
+    .ts-subject-mobile-footer-actions {
+        display: inline-flex;
+        align-items: center;
+        gap: 12px;
     }
 
-    .ts-table tbody tr.ts-test-row td:nth-child(5) {
-        grid-column: 2;
-        grid-row: 3;
-        justify-self: end;
+    .ts-subject-mobile-footer-actions .is-danger {
+        color: var(--danger);
     }
 
     .ts-date-cell {
@@ -6445,14 +6640,12 @@ tr.ts-test-row.ts-drop-after td {
     }
 
     .ts-table tbody tr.ts-detail-row,
-    .ts-table tbody tr.ts-add-row,
     .ts-table tbody tr.ts-filter-empty-row {
         display: block;
         width: 100%;
     }
 
     .ts-table tbody tr.ts-detail-row td,
-    .ts-table tbody tr.ts-add-row td,
     .ts-table tbody tr.ts-filter-empty-row td {
         display: block;
         width: 100%;
@@ -6462,7 +6655,6 @@ tr.ts-test-row.ts-drop-after td {
         padding: 0 var(--space-3) var(--space-3);
     }
 
-    .ts-table tbody tr.ts-add-row td,
     .ts-table tbody tr.ts-filter-empty-row td {
         padding: var(--space-2) var(--space-3);
     }
