@@ -3,14 +3,14 @@
    Lightweight PWA Service Worker (Web App Only — Never Registered in Extension)
    ========================================================================== */
 
-const CACHE_NAME = "minimalist-todo-pwa-v30";
+const CACHE_NAME = "minimalist-todo-pwa-v39";
 const STATIC_ASSETS = [
     "./",
     "./index.html",
-    "./styles.css?v=30",
+    "./styles.css?v=39",
     "./keys.js",
     "./theme.js",
-    "./main.js",
+    "./main.js?v=39",
     "./tasks.js",
     "./calendar.js",
     "./planner.js",
@@ -28,6 +28,7 @@ const STATIC_ASSETS = [
     "./icons/icon128.png",
     "./icons/icon192.png",
     "./icons/icon512.png",
+    "./fonts/plus-jakarta-sans-400.woff2",
     "./fonts/plus-jakarta-sans-600.woff2",
     "./fonts/plus-jakarta-sans-700.woff2",
     "./fonts/inter-400.woff2",
@@ -126,18 +127,17 @@ self.addEventListener("fetch", (event) => {
     }
 
     event.respondWith(
-        caches.match(req).then(async (cached) => {
-            const matchFallback = cached || (await caches.match(req, { ignoreSearch: true }));
-            const fetchPromise = fetch(req)
-                .then((networkResp) => {
-                    if (networkResp && networkResp.ok) {
-                        const copy = networkResp.clone();
-                        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
-                    }
-                    return networkResp;
-                })
-                .catch(() => matchFallback || new Response("", { status: 504, statusText: "Offline" }));
-            return matchFallback || fetchPromise;
-        })
+        fetch(req)
+            .then((networkResp) => {
+                if (networkResp && networkResp.ok) {
+                    const copy = networkResp.clone();
+                    caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+                }
+                return networkResp;
+            })
+            .catch(async () => {
+                const cached = (await caches.match(req)) || (await caches.match(req, { ignoreSearch: true }));
+                return cached || new Response("", { status: 504, statusText: "Offline" });
+            })
     );
 });

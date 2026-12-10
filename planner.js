@@ -46,6 +46,15 @@ export function createPlannerModule(ctx) {
         const count = state.plans.length;
         dom.navPlansBadge.textContent = String(count);
         dom.navPlansBadge.hidden = count === 0;
+        if (dom.quickLinksPlanSummary) {
+            if (state.activeView === "planner" && count > 0) {
+                const totalSteps = state.plans.reduce((sum, p) => sum + (Array.isArray(p.steps) ? p.steps.length : 0), 0);
+                dom.quickLinksPlanSummary.innerHTML = `<span class="plan-summary-dot" aria-hidden="true"></span><span>${count} Active Plan${count === 1 ? "" : "s"} &bull; ${totalSteps} Total Step${totalSteps === 1 ? "" : "s"}</span>`;
+                dom.quickLinksPlanSummary.hidden = false;
+            } else {
+                dom.quickLinksPlanSummary.hidden = true;
+            }
+        }
     }
 
     function getActivePlan() {
@@ -394,18 +403,40 @@ export function createPlannerModule(ctx) {
 
         const listFrag = document.createDocumentFragment();
         for (const plan of state.plans) {
+            const isActive = plan.id === activePlan.id;
             const syncedCount = plan.steps.filter((s) => Array.isArray(s.linkedEntries) && s.linkedEntries.length > 0).length;
             const btn = document.createElement("button");
             btn.type = "button";
-            btn.className = `plan-card${plan.id === activePlan.id ? " is-active" : ""}`;
+            btn.className = `plan-card${isActive ? " is-active" : ""}`;
             btn.dataset.planId = plan.id;
             btn.innerHTML = `
             <div class="plan-card-top">
               <span class="plan-card-title">${escapeHtml(plan.title || "Untitled Plan")}</span>
+              ${isActive ? `<span class="plan-card-active-pill">Active</span>` : ""}
             </div>
             <div class="plan-card-meta">
-              <span>${plan.steps.length} step${plan.steps.length === 1 ? "" : "s"}</span>
-              <span class="sync-pill${syncedCount > 0 ? " is-synced" : ""}">${syncedCount > 0 ? `${syncedCount} synced` : "Draft"}</span>
+              <span class="plan-meta-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="8" y1="6" x2="21" y2="6"></line>
+                  <line x1="8" y1="12" x2="21" y2="12"></line>
+                  <line x1="8" y1="18" x2="21" y2="18"></line>
+                  <line x1="3" y1="6" x2="3.01" y2="6"></line>
+                  <line x1="3" y1="12" x2="3.01" y2="12"></line>
+                  <line x1="3" y1="18" x2="3.01" y2="18"></line>
+                </svg>
+                <span>${plan.steps.length} step${plan.steps.length === 1 ? "" : "s"}</span>
+              </span>
+              <span class="sync-pill${syncedCount > 0 ? " is-synced" : ""}">
+                ${syncedCount > 0 ? `
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                  <line x1="16" y1="2" x2="16" y2="6"></line>
+                  <line x1="8" y1="2" x2="8" y2="6"></line>
+                  <line x1="3" y1="10" x2="21" y2="10"></line>
+                  <path d="m9 16 2 2 4-4"></path>
+                </svg>
+                <span>${syncedCount} synced</span>` : "Draft"}
+              </span>
             </div>
           `;
             listFrag.appendChild(btn);
@@ -413,63 +444,68 @@ export function createPlannerModule(ctx) {
         dom.plansList.replaceChildren(listFrag);
 
         const stepsRowsHtml = activePlan.steps
-            .map((step, index) => {
+            .map((step) => {
                 const safeFrom = step.fromDate && step.fromDate >= todayKey ? step.fromDate : todayKey;
                 const safeTo = step.toDate && step.toDate >= safeFrom ? step.toDate : safeFrom;
+                const prio = step.priority === "high" || step.priority === "low" ? step.priority : "medium";
                 return `
-              <div class="plan-step-row" data-step-id="${escapeHtml(step.id)}">
-                <span class="step-index">${index + 1}</span>
-                <input
-                  class="step-title-input"
-                  type="text"
-                  data-step-field="title"
-                  value="${escapeHtml(step.title)}"
-                  placeholder="Step title..."
-                >
-                <div class="step-date-cell">
-                  <span class="step-mobile-label">From</span>
+              <div class="plan-step-row" data-step-id="${escapeHtml(step.id)}" data-priority="${escapeHtml(prio)}">
+                <div class="step-title-wrap">
+                  <span class="step-prio-dot" data-priority="${escapeHtml(prio)}" aria-hidden="true"></span>
                   <input
-                    class="field-pill"
-                    type="date"
-                    data-step-field="fromDate"
-                    aria-label="From date"
-                    min="${escapeHtml(todayKey)}"
-                    value="${escapeHtml(safeFrom)}"
+                    class="step-title-input"
+                    type="text"
+                    data-step-field="title"
+                    value="${escapeHtml(step.title)}"
+                    placeholder="Step title..."
                   >
                 </div>
-                <div class="step-date-cell">
-                  <span class="step-mobile-label">To</span>
-                  <input
-                    class="field-pill"
-                    type="date"
-                    data-step-field="toDate"
-                    aria-label="To date"
-                    min="${escapeHtml(safeFrom)}"
-                    value="${escapeHtml(safeTo)}"
-                  >
-                </div>
-                <select class="field-pill" data-step-field="priority" aria-label="Priority">
-                  <option value="low"${step.priority === "low" ? " selected" : ""}>Low</option>
-                  <option value="medium"${step.priority === "medium" ? " selected" : ""}>Medium</option>
-                  <option value="high"${step.priority === "high" ? " selected" : ""}>High</option>
-                </select>
-                <div class="step-row-actions">
-                  <button class="row-action-btn" type="button" data-step-action="move-up" title="Move up" aria-label="Move step up">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polyline points="18 15 12 9 6 15"></polyline>
-                    </svg>
-                  </button>
-                  <button class="row-action-btn" type="button" data-step-action="move-down" title="Move down" aria-label="Move step down">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polyline points="6 9 12 15 18 9"></polyline>
-                    </svg>
-                  </button>
-                  <button class="row-action-btn is-danger" type="button" data-step-action="remove-step" title="Remove step" aria-label="Remove step">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <line x1="18" y1="6" x2="6" y2="18"></line>
-                      <line x1="6" y1="6" x2="18" y2="18"></line>
-                    </svg>
-                  </button>
+                <div class="step-controls-wrap">
+                  <div class="step-date-cell">
+                    <span class="step-date-label">From</span>
+                    <input
+                      class="field-pill"
+                      type="date"
+                      data-step-field="fromDate"
+                      aria-label="From date"
+                      min="${escapeHtml(todayKey)}"
+                      value="${escapeHtml(safeFrom)}"
+                    >
+                  </div>
+                  <div class="step-date-cell">
+                    <span class="step-date-label">To</span>
+                    <input
+                      class="field-pill"
+                      type="date"
+                      data-step-field="toDate"
+                      aria-label="To date"
+                      min="${escapeHtml(safeFrom)}"
+                      value="${escapeHtml(safeTo)}"
+                    >
+                  </div>
+                  <select class="field-pill step-prio-select" data-step-field="priority" data-priority="${escapeHtml(prio)}" aria-label="Priority">
+                    <option value="low"${prio === "low" ? " selected" : ""}>Low</option>
+                    <option value="medium"${prio === "medium" ? " selected" : ""}>Medium</option>
+                    <option value="high"${prio === "high" ? " selected" : ""}>High</option>
+                  </select>
+                  <div class="step-row-actions">
+                    <button class="row-action-btn" type="button" data-step-action="move-up" title="Move up" aria-label="Move step up">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="18 15 12 9 6 15"></polyline>
+                      </svg>
+                    </button>
+                    <button class="row-action-btn" type="button" data-step-action="move-down" title="Move down" aria-label="Move step down">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="6 9 12 15 18 9"></polyline>
+                      </svg>
+                    </button>
+                    <button class="row-action-btn is-danger" type="button" data-step-action="remove-step" title="Remove step" aria-label="Remove step">
+                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18"></line>
+                        <line x1="6" y1="6" x2="18" y2="18"></line>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
               </div>
             `;
@@ -477,8 +513,8 @@ export function createPlannerModule(ctx) {
             .join("");
 
         dom.planEditorContainer.innerHTML = `
-          <div class="plan-editor surface-card" data-plan-id="${escapeHtml(activePlan.id)}">
-            <div class="plan-editor-header card-header">
+          <div class="plan-editor" data-plan-id="${escapeHtml(activePlan.id)}">
+            <div class="plan-editor-header surface-card card-header">
               <div class="plan-meta-inputs">
                 <input
                   class="plan-title-input"
@@ -496,11 +532,15 @@ export function createPlannerModule(ctx) {
                 >
               </div>
               <div class="plan-header-actions">
-                <button type="button" class="btn-ghost" data-plan-action="save-template">Save Template</button>
-                <button type="button" class="btn-ghost is-danger" data-plan-action="delete-plan">Delete Plan</button>
+                <button type="button" class="btn-ghost plan-action-chip" data-plan-action="save-template">Save Template</button>
+                <button type="button" class="btn-ghost plan-action-chip is-danger" data-plan-action="delete-plan">Delete Plan</button>
                 <button type="button" class="primary-btn" data-plan-action="sync-calendar">
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="20 6 9 17 4 12"></polyline>
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                    <path d="m9 16 2 2 4-4"></path>
                   </svg>
                   <span>Sync to Calendar</span>
                 </button>
@@ -508,55 +548,49 @@ export function createPlannerModule(ctx) {
             </div>
 
             <!-- Quick Multi-Line Bulk Add -->
-            <div class="bulk-add-box">
+            <div class="bulk-add-box surface-card">
               <div class="bulk-add-header">
-                <span class="bulk-add-label">Quick Bulk Add (paste or type multiple lines at once)</span>
+                <span class="bulk-add-label">Quick Bulk Add</span>
+                <span class="bulk-add-hint">One step per line</span>
               </div>
               <textarea
                 id="bulk-steps-input"
                 class="bulk-add-textarea"
-                placeholder="One task per line — supports !high, !low, tomorrow to friday&#10;e.g.&#10;Define project scope !high&#10;Design sprint tomorrow to friday&#10;Review milestones next week"
+                placeholder="Paste or type plan steps here (e.g. Indexing &amp; B+ Trees - Part 1)..."
               ></textarea>
               <div class="bulk-add-controls">
                 <div class="schedule-tools">
-                  <label for="plan-start-date" class="sync-start-label">Start Date:</label>
+                  <label for="plan-start-date" class="sync-start-label">Start Date</label>
                   <input id="plan-start-date" class="field-pill" type="date" min="${todayKey}" value="${todayKey}">
-                  <button type="button" class="btn-ghost" data-plan-action="distribute-daily">Spread Daily</button>
-                  <button type="button" class="btn-ghost" data-plan-action="set-all-date">Set All to Date</button>
+                  <div class="schedule-mode-group segmented-control">
+                    <button type="button" class="segmented-btn is-active" data-plan-action="distribute-daily">Spread Daily</button>
+                    <button type="button" class="segmented-btn" data-plan-action="set-all-date">Set All to Date</button>
+                  </div>
                 </div>
-                <button type="button" class="btn-solid-sm" data-plan-action="add-bulk-lines">+ Add Lines to Plan</button>
+                <button type="button" class="btn-solid-sm bulk-add-submit-btn" data-plan-action="add-bulk-lines">+ Add Lines to Plan</button>
               </div>
             </div>
 
             <!-- Editable Steps List -->
-            <div class="plan-steps-header">
-              <span class="plan-steps-count">${activePlan.steps.length} Plan Step${activePlan.steps.length === 1 ? "" : "s"}</span>
-              <button type="button" class="btn-ghost" data-plan-action="add-single-step">+ Add Step</button>
-            </div>
-
-            ${activePlan.steps.length > 0 ? `
-              <div class="plan-steps-columns" aria-hidden="true">
-                <span>#</span>
-                <span>Step</span>
-                <span>From</span>
-                <span>To</span>
-                <span>Priority</span>
-                <span></span>
+            <div class="plan-steps-section">
+              <div class="plan-steps-header">
+                <span class="plan-steps-count">${activePlan.steps.length} Plan Step${activePlan.steps.length === 1 ? "" : "s"}</span>
+                <button type="button" class="btn-ghost plan-action-chip" data-plan-action="add-single-step">+ Add Step</button>
               </div>
-            ` : ""}
 
-            <div id="plan-steps-list" class="plan-steps-list">
-              ${stepsRowsHtml}
-            </div>
+              <div id="plan-steps-list" class="plan-steps-list">
+                ${stepsRowsHtml}
+              </div>
 
-            <div class="plan-sync-footer">
-              <span class="plan-sync-hint">Edits save automatically. Sync anytime to add or update tasks across your calendar.</span>
-              <button type="button" class="primary-btn" data-plan-action="sync-calendar">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <polyline points="20 6 9 17 4 12"></polyline>
-                </svg>
-                <span>Sync to Calendar</span>
-              </button>
+              <div class="plan-sync-footer">
+                <span class="plan-sync-hint">Edits save automatically. Sync anytime to add or update tasks across your calendar.</span>
+                <button type="button" class="primary-btn" data-plan-action="sync-calendar">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                  </svg>
+                  <span>Sync to Calendar</span>
+                </button>
+              </div>
             </div>
           </div>
         `;
@@ -915,6 +949,13 @@ export function createPlannerModule(ctx) {
                 }
 
                 step[stepField] = e.target.value;
+                if (stepField === "priority") {
+                    const nextPrio = step.priority === "high" || step.priority === "low" ? step.priority : "medium";
+                    stepRow.dataset.priority = nextPrio;
+                    const dot = stepRow.querySelector(".step-prio-dot");
+                    if (dot) dot.dataset.priority = nextPrio;
+                    e.target.dataset.priority = nextPrio;
+                }
                 ctx.scheduleSave();
             }
         });

@@ -1038,7 +1038,7 @@ export function createTasksModule(ctx) {
                   type="text"
                   data-task-id="${safeTaskId}"
                   data-date="${safeDateKey}"
-                  placeholder="Add subtask..."
+                  placeholder="+ Add subtask..."
                   aria-label="Add subtask"
                 >
                 <button class="subtask-add-btn" type="button" data-action="add-subtask">Add</button>

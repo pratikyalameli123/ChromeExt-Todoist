@@ -8,7 +8,7 @@ export function createSettingsModalModule(ctx) {
 
     function syncControls() {
         const s = state.data.settings || {};
-        const accent = s.accent || "blue";
+        const accent = s.accent || "rose";
         if (dom.settingAccentGroup) {
             for (const btn of dom.settingAccentGroup.querySelectorAll(".accent-swatch")) {
                 btn.classList.toggle("is-active", btn.dataset.accent === accent);

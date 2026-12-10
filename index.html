@@ -4,27 +4,60 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-    <meta name="color-scheme" content="light dark">
-    <meta name="theme-color" content="#f7f7f8" media="(prefers-color-scheme: light)">
-    <meta name="theme-color" content="#0c0d10" media="(prefers-color-scheme: dark)">
+    <meta name="color-scheme" content="dark light">
+    <meta name="theme-color" content="#f8f9fb" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111317" media="(prefers-color-scheme: dark)">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="default">
-    <title>Tasks — Minimalist To-Do</title>
+    <title>FocusPlan — Tasks</title>
     <link rel="icon" type="image/png" href="icons/icon48.png">
     <link rel="apple-touch-icon" href="icons/icon128.png">
     <link rel="manifest" href="app.webmanifest">
-    <link rel="preload" as="font" type="font/woff2" href="fonts/inter-400.woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=30">
+    <link rel="preload" as="font" type="font/woff2" href="fonts/plus-jakarta-sans-400.woff2" crossorigin>
+    <link rel="stylesheet" href="styles.css?v=39">
     <script src="keys.js"></script>
     <script src="theme.js"></script>
 </head>
 
 <body>
     <div class="app-shell">
-        <!-- Top Header: Sticky Blurred Header, Identical on Tasks & Planner -->
+        <!-- Mobile Top App Bar (<= 640px) -->
+        <div class="mobile-appbar" aria-label="Mobile header">
+            <div class="mobile-appbar-brand">
+                <span class="mobile-brand-badge" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                        <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z"></path>
+                    </svg>
+                </span>
+                <span class="mobile-brand-name">FocusPlan</span>
+            </div>
+            <div class="mobile-appbar-actions">
+                <button id="mobile-search-btn" class="mobile-appbar-btn" type="button" aria-label="Search tasks">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                </button>
+                <button id="mobile-sync-btn" class="mobile-appbar-btn mobile-sync-btn sync-trigger-btn" type="button" aria-label="Account and Cloud Sync" title="Account &amp; Cloud Sync">
+                    <span class="sync-status-dot" aria-hidden="true"></span>
+                </button>
+                <button id="mobile-settings-btn" class="mobile-appbar-btn" type="button" aria-label="Open settings">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="3"></circle>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Top Header: Sticky Header, Identical on Tasks, Planner & Tests -->
         <header class="topbar">
             <div class="greeting-block">
-                <h1 id="greeting-text" class="greeting-title">Good day</h1>
+                <div class="greeting-row">
+                    <h1 id="greeting-text" class="greeting-title">Good day</h1>
+                    <span class="greeting-sep" aria-hidden="true">&middot;</span>
+                    <span class="brand-tag">FocusPlan</span>
+                </div>
                 <span id="today-full-date" class="today-date-label"></span>
             </div>
 
@@ -81,6 +114,12 @@
 
                 <button id="sync-open-btn" class="header-icon-btn sync-trigger-btn" type="button" title="Account & Cloud Sync"
                     aria-label="Account and Cloud Sync">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                        stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <polyline points="1 20 1 14 7 14"></polyline>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                    </svg>
                     <span class="sync-status-dot" aria-hidden="true"></span>
                     <span id="sync-trigger-label" class="sr-only">Local</span>
                 </button>
@@ -103,6 +142,7 @@
                 <button id="quick-links-add-btn" class="btn-secondary-text" type="button">+ Link</button>
                 <button id="quick-links-edit-btn" class="btn-secondary-text" type="button" hidden>Edit</button>
             </div>
+            <span id="quick-links-plan-summary" class="quick-links-plan-summary" hidden></span>
             <form id="quick-link-form" class="quick-link-form" hidden>
                 <input id="quick-link-label" class="field-pill quick-link-input" type="text" placeholder="Label (e.g. GitHub)" maxlength="32" required>
                 <input id="quick-link-url" class="field-pill quick-link-url-input" type="text" placeholder="https://github.com" required>
@@ -429,7 +469,7 @@
                 <div class="plans-sidebar-header card-header">
                     <h2 class="plans-sidebar-title page-title">Big Plans</h2>
                     <div class="plans-sidebar-actions">
-                        <button id="import-plan-btn" class="btn-secondary-text" type="button">Import</button>
+                        <button id="import-plan-btn" class="btn-ghost plan-import-btn" type="button">Import</button>
                         <button id="new-plan-btn" class="primary-btn" type="button">+ New Plan</button>
                     </div>
                 </div>
@@ -453,6 +493,34 @@
         </section>
 
         <footer class="app-footer">Made By Pratik Y</footer>
+
+        <!-- Mobile Fixed Bottom Navigation (<= 640px) -->
+        <nav id="mobile-bottom-nav" class="mobile-bottom-nav" aria-label="Mobile navigation">
+            <button class="mobile-nav-btn is-active" type="button" data-view="tasks" aria-current="page">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="9 11 12 14 22 4"></polyline>
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                </svg>
+                <span>Today</span>
+            </button>
+            <button class="mobile-nav-btn" type="button" data-view="planner">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                </svg>
+                <span>Big Plans</span>
+            </button>
+            <button class="mobile-nav-btn" type="button" data-view="tests">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                    <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+                    <path d="m9 14 2 2 4-4"></path>
+                </svg>
+                <span>Test Series</span>
+            </button>
+        </nav>
     </div>
 
     <!-- Non-blocking Undo / Status Toast -->
@@ -843,7 +911,7 @@
         </div>
     </div>
 
-    <script type="module" src="main.js"></script>
+    <script type="module" src="main.js?v=39"></script>
 </body>
 
 </html>

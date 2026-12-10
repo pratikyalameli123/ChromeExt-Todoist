@@ -176,7 +176,7 @@ function sanitizeSettings(raw) {
     const s = copySafeFields(raw);
     return {
         ...s,
-        accent: VALID_ACCENTS.has(s.accent) ? s.accent : "blue",
+        accent: VALID_ACCENTS.has(s.accent) ? s.accent : "rose",
         weekStart: s.weekStart === 1 ? 1 : 0,
         clock24h: Boolean(s.clock24h),
         defaultPriority: VALID_PRIORITIES.has(s.defaultPriority) ? s.defaultPriority : "medium",

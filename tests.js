@@ -1208,7 +1208,7 @@ export function createTestsModule(ctx) {
 
     function renderPctChip(testPct, targetPct) {
         if (testPct === null) {
-            return `<span class="ts-chip ts-chip-neutral">—</span>`;
+            return `<span class="ts-chip ts-chip-neutral ts-chip-empty">—</span>`;
         }
         if (targetPct !== null && targetPct !== undefined) {
             if (testPct >= targetPct) {
@@ -1572,7 +1572,12 @@ export function createTestsModule(ctx) {
 
         return `
           <details class="surface-card ts-heatmap-card"${heatmapOpen ? " open" : ""}>
-            <summary class="ts-heatmap-summary">Score heatmap</summary>
+            <summary class="ts-heatmap-summary">
+              <span>Score heatmap</span>
+              <svg class="ts-disclosure-chevron" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </summary>
             <div class="ts-heatmap-wrap">
               <div class="ts-heatmap-grid">${rowsHtml}</div>
             </div>
@@ -1874,22 +1879,27 @@ export function createTestsModule(ctx) {
             bodyHtml = `
               ${renderToolbar()}
               ${renderGoalBanner(series, overallAvg)}
-              ${renderSummaryStrip(series, overallAvg)}
-              ${renderHeatmap(displayedSubjects)}
               <div class="ts-subjects-list">${displayedSubjects.map((s, idx) => renderSubjectCard(s, todayKey, idx, displayedSubjects.length)).join("")}</div>
             `;
         }
-
         dom.testsRoot.innerHTML = `
-          ${renderSeriesBar(series)}
-          <div class="ts-topbar">
-            <h2 class="page-title ts-page-title">Test Series</h2>
-            <div class="ts-topbar-actions">
-              <button type="button" class="btn-secondary-text" data-action="import-tests">Import tests</button>
-              <button type="button" class="primary-btn" data-action="add-subject">+ Add Subject</button>
+          <div class="ts-layout">
+            <aside class="ts-sidebar">
+              ${renderSeriesBar(series)}
+              ${renderSummaryStrip(series, overallAvg)}
+              ${renderHeatmap(displayedSubjects)}
+            </aside>
+            <div class="ts-main">
+              <div class="ts-topbar">
+                <h2 class="page-title ts-page-title">Test Series</h2>
+                <div class="ts-topbar-actions">
+                  <button type="button" class="btn-secondary-text" data-action="import-tests">Import tests</button>
+                  <button type="button" class="primary-btn" data-action="add-subject">+ Add Subject</button>
+                </div>
+              </div>
+              ${bodyHtml}
             </div>
           </div>
-          ${bodyHtml}
         `;
 
         syncRenderedInputs(series);

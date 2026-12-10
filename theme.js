@@ -8,10 +8,14 @@
         const savedTheme = localStorage.getItem(themeKey);
         if (savedTheme === "light" || savedTheme === "dark") {
             document.documentElement.setAttribute("data-theme", savedTheme);
+        } else {
+            document.documentElement.setAttribute("data-theme", "dark");
         }
         const savedAccent = localStorage.getItem(accentKey);
         if (savedAccent && /^(blue|emerald|violet|amber|rose|slate)$/.test(savedAccent)) {
             document.documentElement.setAttribute("data-accent", savedAccent);
+        } else {
+            document.documentElement.setAttribute("data-accent", "rose");
         }
     } catch (_) {
         // Ignore storage errors

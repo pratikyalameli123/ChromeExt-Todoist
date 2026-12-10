@@ -176,6 +176,7 @@ const dom = {
     quickLinksList: document.getElementById("quick-links-list"),
     quickLinksAddBtn: document.getElementById("quick-links-add-btn"),
     quickLinksEditBtn: document.getElementById("quick-links-edit-btn"),
+    quickLinksPlanSummary: document.getElementById("quick-links-plan-summary"),
     quickLinkForm: document.getElementById("quick-link-form"),
     quickLinkLabel: document.getElementById("quick-link-label"),
     quickLinkUrl: document.getElementById("quick-link-url"),
@@ -187,6 +188,10 @@ const dom = {
     copyDateInput: document.getElementById("copy-date-input"),
     syncOpenBtn: document.getElementById("sync-open-btn"),
     syncTriggerLabel: document.getElementById("sync-trigger-label"),
+    mobileSearchBtn: document.getElementById("mobile-search-btn"),
+    mobileSyncBtn: document.getElementById("mobile-sync-btn"),
+    mobileSettingsBtn: document.getElementById("mobile-settings-btn"),
+    mobileBottomNav: document.getElementById("mobile-bottom-nav"),
     syncBackdrop: document.getElementById("sync-modal-backdrop"),
     syncCloseBtn: document.getElementById("sync-close-btn"),
     syncBadge: document.getElementById("sync-badge"),
@@ -311,6 +316,12 @@ function renderSyncStatus(status) {
         dom.syncTriggerLabel.textContent = status.signedIn ? "Synced" : "Local";
         dom.syncOpenBtn.classList.toggle("is-synced", Boolean(status.signedIn));
         dom.syncOpenBtn.title = status.signedIn
+            ? `Synced (${status.email || "account"})`
+            : "Local — click to sign in for cloud sync";
+    }
+    if (dom.mobileSyncBtn) {
+        dom.mobileSyncBtn.classList.toggle("is-synced", Boolean(status.signedIn));
+        dom.mobileSyncBtn.title = status.signedIn
             ? `Synced (${status.email || "account"})`
             : "Local — click to sign in for cloud sync";
     }
@@ -608,16 +619,14 @@ async function flushSaveNow() {
 function getEffectiveTheme() {
     const attr = document.documentElement.getAttribute("data-theme");
     if (attr === "light" || attr === "dark") return attr;
-    return window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches
-        ? "dark"
-        : "light";
+    return "dark";
 }
 
 function applyTheme(theme) {
     if (theme === "light" || theme === "dark") {
         document.documentElement.setAttribute("data-theme", theme);
     } else {
-        document.documentElement.removeAttribute("data-theme");
+        document.documentElement.setAttribute("data-theme", "dark");
     }
     const effective = getEffectiveTheme();
     dom.themeIconSun.hidden = effective !== "dark";
@@ -627,21 +636,9 @@ function applyTheme(theme) {
 function initTheme() {
     try {
         const saved = localStorage.getItem(APP_KEYS.THEME);
-        applyTheme(saved === "light" || saved === "dark" ? saved : null);
+        applyTheme(saved === "light" || saved === "dark" ? saved : "dark");
     } catch (_) {
-        applyTheme(null);
-    }
-
-    if (window.matchMedia) {
-        const mq = window.matchMedia("(prefers-color-scheme: dark)");
-        const handleChange = () => {
-            if (!document.documentElement.hasAttribute("data-theme")) {
-                applyTheme(null);
-            }
-        };
-        if (typeof mq.addEventListener === "function") {
-            mq.addEventListener("change", handleChange);
-        }
+        applyTheme("dark");
     }
 }
 
@@ -757,6 +754,20 @@ async function switchView(viewName) {
         else tab.removeAttribute("aria-current");
     }
 
+    if (dom.mobileBottomNav) {
+        for (const btn of dom.mobileBottomNav.querySelectorAll(".mobile-nav-btn")) {
+            const active = btn.dataset.view === state.activeView;
+            btn.classList.toggle("is-active", active);
+            if (active) btn.setAttribute("aria-current", "page");
+            else btn.removeAttribute("aria-current");
+        }
+    }
+
+    if (dom.quickLinksPlanSummary) {
+        const showSummary = nextView === "planner" && state.plans.length > 0;
+        dom.quickLinksPlanSummary.hidden = !showSummary;
+    }
+
     if (nextView === "planner") {
         if (!plannerMod) {
             renderPlannerSkeleton();
@@ -839,12 +850,8 @@ function closeShortcutsModal() {
 
 function applySettings() {
     const s = state.data.settings || {};
-    const accent = s.accent || "blue";
-    if (accent === "blue") {
-        document.documentElement.removeAttribute("data-accent");
-    } else {
-        document.documentElement.setAttribute("data-accent", accent);
-    }
+    const accent = s.accent || "rose";
+    document.documentElement.setAttribute("data-accent", accent);
     try {
         localStorage.setItem(APP_KEYS.ACCENT, accent);
     } catch (_) {
@@ -1003,6 +1010,32 @@ function bindEvents() {
 
     if (dom.syncOpenBtn) {
         dom.syncOpenBtn.addEventListener("click", openSyncModal);
+    }
+
+    if (dom.mobileSearchBtn) {
+        dom.mobileSearchBtn.addEventListener("click", () => {
+            if (dom.searchInput) {
+                dom.searchInput.scrollIntoView({ behavior: "smooth", block: "center" });
+                dom.searchInput.focus();
+            }
+        });
+    }
+
+    if (dom.mobileSyncBtn) {
+        dom.mobileSyncBtn.addEventListener("click", openSyncModal);
+    }
+
+    if (dom.mobileSettingsBtn) {
+        dom.mobileSettingsBtn.addEventListener("click", openSettingsModal);
+    }
+
+    if (dom.mobileBottomNav) {
+        dom.mobileBottomNav.addEventListener("click", (e) => {
+            const btn = e.target.closest(".mobile-nav-btn");
+            if (!btn || !btn.dataset.view) return;
+            switchView(btn.dataset.view);
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        });
     }
     if (dom.syncBackdrop) {
         dom.syncBackdrop.addEventListener("click", (e) => {
