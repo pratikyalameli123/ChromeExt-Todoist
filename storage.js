@@ -44,6 +44,7 @@ function copySafeFields(rawObj) {
 let memoryData = createEmptyDataset();
 let lastSerialized = "";
 let localWriteSeq = 0;
+const lastKeySerialized = new Map();
 
 function hasChromeStorage() {
     return typeof chrome !== "undefined" && Boolean(chrome.storage && chrome.storage.local);
@@ -64,6 +65,7 @@ const adapter = {
     },
     async set(key, value, preSerialized = null) {
         const serialized = typeof preSerialized === "string" ? preSerialized : JSON.stringify(value);
+        lastKeySerialized.set(key, serialized);
         if (key === STORAGE_KEY) {
             lastSerialized = serialized;
             localWriteSeq += 1;
@@ -76,6 +78,7 @@ const adapter = {
         localStorage.setItem(key, serialized);
     },
     async remove(key) {
+        lastKeySerialized.delete(key);
         if (key === STORAGE_KEY) {
             lastSerialized = "";
             localWriteSeq += 1;
@@ -86,17 +89,23 @@ const adapter = {
         }
         localStorage.removeItem(key);
     },
-    onChanged(listener) {
+    onKeysChanged(keys, listener) {
+        const keySet = new Set(Array.isArray(keys) ? keys : [keys]);
         if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.onChanged) {
             const handler = (changes, areaName) => {
                 if (areaName !== "local") return;
-                const change = changes[STORAGE_KEY];
-                if (!change) return;
-                const incomingSerialized = change.newValue !== undefined ? JSON.stringify(change.newValue) : "";
-                if (incomingSerialized && incomingSerialized === lastSerialized) {
-                    return;
+                const changedKeys = [];
+                for (const key of keySet) {
+                    const change = changes[key];
+                    if (!change) continue;
+                    const incomingSerialized = change.newValue !== undefined ? JSON.stringify(change.newValue) : "";
+                    if (incomingSerialized && incomingSerialized === lastKeySerialized.get(key)) {
+                        continue;
+                    }
+                    lastKeySerialized.set(key, incomingSerialized);
+                    changedKeys.push(key);
                 }
-                listener();
+                if (changedKeys.length > 0) listener(changedKeys);
             };
             chrome.storage.onChanged.addListener(handler);
             return () => chrome.storage.onChanged.removeListener(handler);
@@ -104,14 +113,19 @@ const adapter = {
 
         const handler = (event) => {
             if (event.storageArea !== localStorage) return;
-            if (event.key !== STORAGE_KEY) return;
-            if (event.newValue !== null && event.newValue === lastSerialized) {
+            if (!keySet.has(event.key)) return;
+            if (event.newValue !== null && event.newValue === lastKeySerialized.get(event.key)) {
                 return;
             }
-            listener();
+            if (event.newValue === null) lastKeySerialized.delete(event.key);
+            else lastKeySerialized.set(event.key, event.newValue);
+            listener([event.key]);
         };
         window.addEventListener("storage", handler);
         return () => window.removeEventListener("storage", handler);
+    },
+    onChanged(listener) {
+        return adapter.onKeysChanged([STORAGE_KEY], () => listener());
     }
 };
 

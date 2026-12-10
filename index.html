@@ -14,7 +14,7 @@
     <link rel="apple-touch-icon" href="icons/icon128.png">
     <link rel="manifest" href="app.webmanifest">
     <link rel="preload" as="font" type="font/woff2" href="fonts/plus-jakarta-sans-400.woff2" crossorigin>
-    <link rel="stylesheet" href="styles.css?v=39">
+    <link rel="stylesheet" href="styles.css?v=41">
     <script src="keys.js"></script>
     <script src="theme.js"></script>
 </head>
@@ -39,7 +39,13 @@
                     </svg>
                 </button>
                 <button id="mobile-sync-btn" class="mobile-appbar-btn mobile-sync-btn sync-trigger-btn" type="button" aria-label="Account and Cloud Sync" title="Account &amp; Cloud Sync">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <polyline points="1 20 1 14 7 14"></polyline>
+                        <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                    </svg>
                     <span class="sync-status-dot" aria-hidden="true"></span>
+                    <span id="mobile-sync-label" class="sr-only">Local</span>
                 </button>
                 <button id="mobile-settings-btn" class="mobile-appbar-btn" type="button" aria-label="Open settings">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -294,6 +300,10 @@
                             <button type="button" class="composer-chip-btn is-selected" data-chip-date="today">Today</button>
                             <button type="button" class="composer-chip-btn" data-chip-date="tomorrow">Tomorrow</button>
                             <button type="button" class="composer-chip-btn" data-chip-date="custom">Pick date</button>
+                        </div>
+                        <div class="composer-chip-row composer-chip-row-2" role="group" aria-label="Notes and more options">
+                            <button type="button" class="composer-chip-btn" data-chip-action="toggle-notes">+ Note</button>
+                            <button type="button" class="composer-chip-btn" data-chip-action="toggle-more">More options</button>
                         </div>
                     </div>
 
@@ -911,7 +921,7 @@
         </div>
     </div>
 
-    <script type="module" src="main.js?v=39"></script>
+    <script type="module" src="main.js?v=41"></script>
 </body>
 
 </html>

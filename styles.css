@@ -2777,16 +2777,8 @@ button {
     }
 
     .mobile-sync-btn .sync-status-dot {
-        position: static;
-        width: 10px;
-        height: 10px;
-        background-color: var(--prio-medium);
-        box-shadow: 0 0 0 4px color-mix(in srgb, var(--prio-medium) 18%, transparent);
-    }
-
-    .mobile-sync-btn.is-synced .sync-status-dot {
-        background-color: #10b981;
-        box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.18);
+        top: 6px;
+        right: 6px;
     }
 
     .mobile-bottom-nav {
@@ -3083,6 +3075,10 @@ button {
         gap: var(--space-2);
     }
 
+    .composer-chip-row-2 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     .composer-chip-btn {
         min-height: 40px;
         padding: 0 var(--space-2);
@@ -3105,11 +3101,16 @@ button {
         display: none;
     }
 
-    .composer-card.show-custom-dates .composer-fields {
+    .composer-card.show-custom-dates .composer-fields,
+    .composer-card.show-more-fields .composer-fields {
         width: 100%;
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: var(--space-2);
+    }
+
+    .composer-card .composer-fields #toggle-notes-btn {
+        display: none;
     }
 
     .composer-actions {
@@ -3387,6 +3388,10 @@ button {
     .step-row-actions {
         grid-column: 2;
         justify-self: end;
+    }
+
+    .sync-input {
+        min-height: 44px;
     }
 
     .btn-ghost,
@@ -4319,7 +4324,7 @@ button {
     width: 7px;
     height: 7px;
     border-radius: 999px;
-    background-color: #0566d9;
+    background-color: var(--prio-medium);
     box-shadow: 0 0 0 2px var(--surface-subtle);
     flex-shrink: 0;
 }

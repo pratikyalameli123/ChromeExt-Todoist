@@ -324,6 +324,8 @@ function renderSyncStatus(status) {
         dom.mobileSyncBtn.title = status.signedIn
             ? `Synced (${status.email || "account"})`
             : "Local — click to sign in for cloud sync";
+        const mobileSyncLabel = document.getElementById("mobile-sync-label");
+        if (mobileSyncLabel) mobileSyncLabel.textContent = status.signedIn ? "Synced" : "Local";
     }
     if (!dom.syncBadge || !dom.syncSignedOutPanel || !dom.syncSignedInPanel) return;
     if (status.signedIn) {
@@ -1329,6 +1331,7 @@ function bindEvents() {
             }
             if (syncMod) syncMod.flushPushNow();
         } else if (document.visibilityState === "visible") {
+            updateGreetingAndDate();
             triggerFocusSync();
         }
     });
@@ -1339,7 +1342,11 @@ function bindEvents() {
 
     window.addEventListener("pagehide", () => {
         if (state.saveTimer) {
-            flushSaveNow();
+            flushSaveNow().then(() => {
+                if (syncMod) syncMod.flushPushNow();
+            });
+        } else if (syncMod) {
+            syncMod.flushPushNow();
         }
     });
 }
@@ -1381,6 +1388,17 @@ function bindExternalSync() {
         const fresh = await Storage.load();
         applyLoadedDatasetToState(fresh);
     });
+    if (typeof storageAdapter.onKeysChanged === "function") {
+        storageAdapter.onKeysChanged([APP_KEYS.SYNC_SESSION], async () => {
+            if (syncMod) return;
+            const auth = await storageAdapter.get(APP_KEYS.SYNC_SESSION).catch(() => null);
+            if (auth && (auth.access_token || auth.refresh_token)) {
+                ensureSyncMod();
+            } else {
+                renderSyncStatus({ signedIn: false, email: "", lastSyncedAt: "", pendingPush: false, message: "" });
+            }
+        });
+    }
 }
 
 /* -------------------- Boot Application -------------------- */

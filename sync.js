@@ -41,11 +41,50 @@ export function createSyncModule(hooks = {}) {
     let pushTimer = null;
     let lastFocusSyncAt = 0;
     let statusMessage = "";
+    let unbindExternalListener = null;
 
     function notifyStateChange() {
         if (typeof hooks.onStatusChange === "function") {
             hooks.onStatusChange(getStatus());
         }
+    }
+
+    function applyMetaPayload(savedMeta) {
+        if (!savedMeta || typeof savedMeta !== "object") {
+            meta = { localUpdatedAt: 0, lastSyncedAt: "", pendingPush: false, lastPushedHash: "" };
+            return;
+        }
+        meta = {
+            localUpdatedAt: Number(savedMeta.localUpdatedAt) || 0,
+            lastSyncedAt: typeof savedMeta.lastSyncedAt === "string" ? savedMeta.lastSyncedAt : "",
+            pendingPush: Boolean(savedMeta.pendingPush),
+            lastPushedHash: typeof savedMeta.lastPushedHash === "string" ? savedMeta.lastPushedHash : ""
+        };
+    }
+
+    function bindExternalSessionAndMetaSync() {
+        if (unbindExternalListener || typeof storageAdapter.onKeysChanged !== "function") return;
+        unbindExternalListener = storageAdapter.onKeysChanged([SESSION_KEY, META_KEY], async (changedKeys) => {
+            const [savedSession, savedMeta] = await Promise.all([
+                changedKeys.includes(SESSION_KEY) ? storageAdapter.get(SESSION_KEY) : Promise.resolve(undefined),
+                changedKeys.includes(META_KEY) ? storageAdapter.get(META_KEY) : Promise.resolve(undefined)
+            ]);
+            if (changedKeys.includes(SESSION_KEY)) {
+                const wasSignedIn = Boolean(session && session.user);
+                session = savedSession && typeof savedSession === "object" ? savedSession : null;
+                if (wasSignedIn && !session) {
+                    clearTimeout(pushTimer);
+                    pushTimer = null;
+                    statusMessage = "Signed out";
+                } else if (!wasSignedIn && session && session.user) {
+                    statusMessage = "";
+                }
+            }
+            if (changedKeys.includes(META_KEY) && !meta.pendingPush) {
+                applyMetaPayload(savedMeta);
+            }
+            notifyStateChange();
+        });
     }
 
     async function loadMetaAndSession() {
@@ -59,13 +98,9 @@ export function createSyncModule(hooks = {}) {
                 session = savedSession && typeof savedSession === "object" ? savedSession : null;
             }
             if (savedMeta && typeof savedMeta === "object" && !meta.pendingPush) {
-                meta = {
-                    localUpdatedAt: Number(savedMeta.localUpdatedAt) || 0,
-                    lastSyncedAt: typeof savedMeta.lastSyncedAt === "string" ? savedMeta.lastSyncedAt : "",
-                    pendingPush: Boolean(savedMeta.pendingPush),
-                    lastPushedHash: typeof savedMeta.lastPushedHash === "string" ? savedMeta.lastPushedHash : ""
-                };
+                applyMetaPayload(savedMeta);
             }
+            bindExternalSessionAndMetaSync();
         })();
         return initLoadPromise;
     }
@@ -162,15 +197,14 @@ export function createSyncModule(hooks = {}) {
         return Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
     }
 
-    async function upsertRemoteRow(token, userId, data, isoTimestamp) {
+    async function upsertRemoteRow(token, userId, data, isoTimestamp, preferKeepalive = false) {
         const url = `${SUPABASE_URL}/rest/v1/${TABLE_NAME}?on_conflict=user_id`;
         const bodyStr = JSON.stringify({
             user_id: userId,
             data,
             updated_at: isoTimestamp
         });
-        const useKeepalive = typeof document !== "undefined"
-            && document.visibilityState === "hidden"
+        const useKeepalive = (preferKeepalive || (typeof document !== "undefined" && document.visibilityState === "hidden"))
             && bodyStr.length < 60000;
         const resp = await fetch(url, {
             method: "POST",
@@ -191,7 +225,7 @@ export function createSyncModule(hooks = {}) {
         return Array.isArray(rows) && rows.length > 0 ? rows[0] : { updated_at: isoTimestamp };
     }
 
-    async function syncNow({ forcePush = false } = {}) {
+    async function syncNow({ forcePush = false, keepalive = false } = {}) {
         await loadMetaAndSession();
         if (!session || !session.user) return { ok: false, action: "signed_out" };
         if (typeof navigator !== "undefined" && navigator.onLine === false) {
@@ -235,7 +269,7 @@ export function createSyncModule(hooks = {}) {
                 // 1. Remote is empty -> push local snapshot
                 if (!remoteRow) {
                     const iso = new Date(localMs || Date.now()).toISOString();
-                    const saved = await upsertRemoteRow(token, userId, localData, iso);
+                    const saved = await upsertRemoteRow(token, userId, localData, iso, keepalive);
                     await persistMeta({
                         localUpdatedAt: Date.parse(saved.updated_at) || Date.now(),
                         lastSyncedAt: saved.updated_at || iso,
@@ -258,7 +292,7 @@ export function createSyncModule(hooks = {}) {
                         return { ok: true, action: "noop" };
                     }
                     const iso = new Date(Math.max(localMs || Date.now(), remoteMs + 1)).toISOString();
-                    const saved = await upsertRemoteRow(token, userId, localData, iso);
+                    const saved = await upsertRemoteRow(token, userId, localData, iso, keepalive);
                     await persistMeta({
                         localUpdatedAt: Date.parse(saved.updated_at) || Date.now(),
                         lastSyncedAt: saved.updated_at || iso,
@@ -366,7 +400,7 @@ export function createSyncModule(hooks = {}) {
         if (!meta.pendingPush && !pushTimer) return;
         clearTimeout(pushTimer);
         pushTimer = null;
-        return syncNow();
+        return syncNow({ keepalive: true });
     }
 
     async function init() {

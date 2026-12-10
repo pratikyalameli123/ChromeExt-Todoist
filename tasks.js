@@ -598,6 +598,17 @@ export function createTasksModule(ctx) {
 
     /* -------------------- Composer (Quick-Add) -------------------- */
 
+    function setComposerNotesVisible(willShow) {
+        dom.composerNotes.hidden = !willShow;
+        dom.toggleNotesBtn.textContent = willShow ? "− Note" : "+ Note";
+        const chipNoteBtn = document.querySelector('#composer-mobile-chips [data-chip-action="toggle-notes"]');
+        if (chipNoteBtn) {
+            chipNoteBtn.classList.toggle("is-selected", willShow);
+            chipNoteBtn.textContent = willShow ? "− Note" : "+ Note";
+        }
+        if (willShow) dom.composerNotes.focus();
+    }
+
     function syncMobileComposerChips() {
         const chipsEl = document.getElementById("composer-mobile-chips");
         if (!chipsEl) return;
@@ -616,6 +627,10 @@ export function createTasksModule(ctx) {
             btn.classList.toggle("is-selected", btn.dataset.chipDate === dateMode);
         }
         dom.composerForm.classList.toggle("show-custom-dates", dateMode === "custom");
+        const moreBtn = chipsEl.querySelector('[data-chip-action="toggle-more"]');
+        if (moreBtn) {
+            moreBtn.classList.toggle("is-selected", dom.composerForm.classList.contains("show-more-fields"));
+        }
     }
 
     function openComposer() {
@@ -645,8 +660,8 @@ export function createTasksModule(ctx) {
         }
         if (dom.composerTags) dom.composerTags.value = "";
         dom.composerNotes.value = "";
-        dom.composerNotes.hidden = true;
-        dom.toggleNotesBtn.textContent = "+ Note";
+        setComposerNotesVisible(false);
+        dom.composerForm.classList.remove("show-more-fields");
         dom.quickParsePreview.replaceChildren();
         syncMobileComposerChips();
         dom.composerTitle.focus();
@@ -655,7 +670,8 @@ export function createTasksModule(ctx) {
     function closeComposer() {
         const backdrop = document.getElementById("composer-backdrop");
         if (backdrop) backdrop.hidden = true;
-        dom.composerForm.classList.remove("show-custom-dates");
+        dom.composerForm.classList.remove("show-custom-dates", "show-more-fields");
+        setComposerNotesVisible(false);
         dom.composerForm.hidden = true;
         dom.composerForm.reset();
         dom.quickParsePreview.replaceChildren();
@@ -1524,11 +1540,24 @@ export function createTasksModule(ctx) {
                         dom.composerToDate.min = tmrw;
                         dom.composerToDate.value = tmrw;
                     } else if (mode === "custom") {
-                        dom.composerForm.classList.add("show-custom-dates");
-                        dom.composerFromDate.focus();
+                        const willOpen = !dom.composerForm.classList.contains("show-custom-dates");
+                        dom.composerForm.classList.toggle("show-custom-dates", willOpen);
+                        if (willOpen && dom.composerFromDate) dom.composerFromDate.focus();
                         return;
                     }
                     syncMobileComposerChips();
+                    return;
+                }
+                const actionChip = e.target.closest("[data-chip-action]");
+                if (actionChip) {
+                    const chipAction = actionChip.dataset.chipAction;
+                    if (chipAction === "toggle-notes") {
+                        setComposerNotesVisible(dom.composerNotes.hidden);
+                    } else if (chipAction === "toggle-more") {
+                        const willExpand = !dom.composerForm.classList.contains("show-more-fields");
+                        dom.composerForm.classList.toggle("show-more-fields", willExpand);
+                        actionChip.classList.toggle("is-selected", willExpand);
+                    }
                 }
             });
         }
@@ -1545,10 +1574,7 @@ export function createTasksModule(ctx) {
         }
 
         dom.toggleNotesBtn.addEventListener("click", () => {
-            const willShow = dom.composerNotes.hidden;
-            dom.composerNotes.hidden = !willShow;
-            dom.toggleNotesBtn.textContent = willShow ? "− Note" : "+ Note";
-            if (willShow) dom.composerNotes.focus();
+            setComposerNotesVisible(dom.composerNotes.hidden);
         });
 
         dom.composerTitle.addEventListener("input", updateQuickParsePreview);

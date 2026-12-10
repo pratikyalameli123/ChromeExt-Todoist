@@ -2779,7 +2779,13 @@ export function createTestsModule(ctx) {
             if (field === "topic") {
                 test.topic = target.value.trim().slice(0, 200);
                 ctx.scheduleSave();
-                renderTests();
+                const nameBtn = subjectCard
+                    ? subjectCard.querySelector(`tr.ts-test-row[data-test-id="${CSS.escape(test.id)}"] [data-action="edit-test-name"]`)
+                    : null;
+                if (nameBtn) {
+                    if (test.topic) nameBtn.title = test.topic;
+                    else nameBtn.removeAttribute("title");
+                }
                 return;
             }
 

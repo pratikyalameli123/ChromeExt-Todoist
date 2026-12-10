@@ -27,6 +27,8 @@ export function createPlannerModule(ctx) {
     let lastFocusedBeforeImport = null;
     let importCloseTimer = null;
     let lastAnimatedPlanId = null;
+    let bulkScheduleMode = "spread";
+    let bulkStartDate = "";
 
     function prefersReducedMotion() {
         return typeof window !== "undefined"
@@ -561,10 +563,10 @@ export function createPlannerModule(ctx) {
               <div class="bulk-add-controls">
                 <div class="schedule-tools">
                   <label for="plan-start-date" class="sync-start-label">Start Date</label>
-                  <input id="plan-start-date" class="field-pill" type="date" min="${todayKey}" value="${todayKey}">
+                  <input id="plan-start-date" class="field-pill" type="date" min="${todayKey}" value="${bulkStartDate && bulkStartDate >= todayKey ? bulkStartDate : todayKey}">
                   <div class="schedule-mode-group segmented-control">
-                    <button type="button" class="segmented-btn is-active" data-plan-action="distribute-daily">Spread Daily</button>
-                    <button type="button" class="segmented-btn" data-plan-action="set-all-date">Set All to Date</button>
+                    <button type="button" class="segmented-btn${bulkScheduleMode === "spread" ? " is-active" : ""}" data-plan-action="distribute-daily">Spread Daily</button>
+                    <button type="button" class="segmented-btn${bulkScheduleMode === "all" ? " is-active" : ""}" data-plan-action="set-all-date">Set All to Date</button>
                   </div>
                 </div>
                 <button type="button" class="btn-solid-sm bulk-add-submit-btn" data-plan-action="add-bulk-lines">+ Add Lines to Plan</button>
@@ -893,6 +895,11 @@ export function createPlannerModule(ctx) {
         });
 
         dom.planEditorContainer.addEventListener("input", (e) => {
+            if (e.target.id === "plan-start-date") {
+                const todayKey = getTodayKey();
+                bulkStartDate = e.target.value >= todayKey ? e.target.value : todayKey;
+                return;
+            }
             const plan = getActivePlan();
             if (!plan) return;
 
@@ -1025,10 +1032,31 @@ export function createPlannerModule(ctx) {
                         return;
                     }
                     const baseDate = startInput && startInput.value >= todayKey ? startInput.value : todayKey;
-                    for (const line of lines) {
+                    bulkStartDate = baseDate;
+                    const altDate = addDays(baseDate, 1);
+                    const onlyBlankStep = plan.steps.length === 1
+                        && !String(plan.steps[0].title || "").trim()
+                        && (!Array.isArray(plan.steps[0].linkedEntries) || plan.steps[0].linkedEntries.length === 0);
+                    if (onlyBlankStep) {
+                        plan.steps = [];
+                    }
+                    lines.forEach((line, idx) => {
                         const parsed = parseQuickAdd(line, baseDate, baseDate);
-                        const stepFrom = parsed.fromDate >= todayKey ? parsed.fromDate : todayKey;
-                        const stepTo = parsed.toDate >= stepFrom ? parsed.toDate : stepFrom;
+                        const parsedAlt = parseQuickAdd(line, altDate, altDate);
+                        const hasExplicitDate = !(
+                            parsed.fromDate === baseDate && parsedAlt.fromDate === altDate &&
+                            parsed.toDate === baseDate && parsedAlt.toDate === altDate
+                        );
+                        let stepFrom;
+                        let stepTo;
+                        if (hasExplicitDate) {
+                            stepFrom = parsed.fromDate >= todayKey ? parsed.fromDate : todayKey;
+                            stepTo = parsed.toDate >= stepFrom ? parsed.toDate : stepFrom;
+                        } else {
+                            const scheduledDate = bulkScheduleMode === "spread" ? addDays(baseDate, idx) : baseDate;
+                            stepFrom = scheduledDate >= todayKey ? scheduledDate : todayKey;
+                            stepTo = stepFrom;
+                        }
                         plan.steps.push({
                             id: `s_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
                             title: parsed.title,
@@ -1037,7 +1065,7 @@ export function createPlannerModule(ctx) {
                             priority: parsed.priority || "medium",
                             linkedEntries: []
                         });
-                    }
+                    });
                     ctx.scheduleSave();
                     renderPlanner();
                     ctx.showToast(`Added ${lines.length} step${lines.length === 1 ? "" : "s"} to plan.`);
@@ -1047,6 +1075,8 @@ export function createPlannerModule(ctx) {
                 if (action === "distribute-daily") {
                     const startInput = document.getElementById("plan-start-date");
                     const baseDate = startInput && startInput.value >= todayKey ? startInput.value : todayKey;
+                    bulkScheduleMode = "spread";
+                    bulkStartDate = baseDate;
                     plan.steps.forEach((step, idx) => {
                         const d = addDays(baseDate, idx);
                         step.fromDate = d;
@@ -1061,6 +1091,8 @@ export function createPlannerModule(ctx) {
                 if (action === "set-all-date") {
                     const startInput = document.getElementById("plan-start-date");
                     const baseDate = startInput && startInput.value >= todayKey ? startInput.value : todayKey;
+                    bulkScheduleMode = "all";
+                    bulkStartDate = baseDate;
                     plan.steps.forEach((step) => {
                         step.fromDate = baseDate;
                         step.toDate = baseDate;
