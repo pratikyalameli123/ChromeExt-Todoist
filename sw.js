@@ -3,14 +3,14 @@
    Lightweight PWA Service Worker (Web App Only — Never Registered in Extension)
    ========================================================================== */
 
-const CACHE_NAME = "minimalist-todo-pwa-v42";
+const CACHE_NAME = "minimalist-todo-pwa-v43";
 const STATIC_ASSETS = [
     "./",
     "./index.html",
-    "./styles.css?v=42",
+    "./styles.css?v=43",
     "./keys.js",
     "./theme.js",
-    "./main.js?v=42",
+    "./main.js?v=43",
     "./tasks.js",
     "./calendar.js",
     "./planner.js",
@@ -24,10 +24,11 @@ const STATIC_ASSETS = [
     "./dates.js",
     "./parser.js",
     "./app.webmanifest",
-    "./icons/icon48.png",
-    "./icons/icon128.png",
-    "./icons/icon192.png",
-    "./icons/icon512.png",
+    "./icons/web-icon.svg",
+    "./icons/web-icon-48.png",
+    "./icons/web-icon-128.png",
+    "./icons/web-icon-192.png",
+    "./icons/web-icon-512.png",
     "./fonts/plus-jakarta-sans-400.woff2",
     "./fonts/plus-jakarta-sans-600.woff2",
     "./fonts/plus-jakarta-sans-700.woff2",
@@ -71,6 +72,7 @@ function isCacheFirstAsset(url) {
         || p.includes("/icons/")
         || p.endsWith(".woff2")
         || p.endsWith(".png")
+        || p.endsWith(".svg")
         || p.endsWith("app.webmanifest")
     );
 }

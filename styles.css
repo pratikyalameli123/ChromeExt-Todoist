@@ -6718,3 +6718,274 @@ tr.ts-test-row.ts-drop-after td {
         flex: 1 1 100%;
     }
 }
+
+/* ==========================================================================
+   Web App Only: New Logo & Opening Animation
+   (Never active in Chrome Extension Desktop version)
+   ========================================================================== */
+.web-only-logo,
+.web-opening-splash {
+    display: none;
+}
+
+:root[data-app-mode="web"] .ext-only-logo {
+    display: none;
+}
+
+:root[data-app-mode="web"] .web-only-logo {
+    display: inline-flex;
+}
+
+@media (min-width: 641px) {
+    :root[data-app-mode="web"] .brand-tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+    }
+}
+
+.web-brand-badge {
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: color-mix(in srgb, var(--accent) 12%, var(--surface-subtle));
+    border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--border));
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+}
+
+:root[data-app-mode="web"] .mobile-brand-badge {
+    background: color-mix(in srgb, var(--accent) 14%, var(--surface-subtle));
+    border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+
+.brand-mark-arc {
+    stroke: var(--accent);
+    stroke-width: 2.8;
+    stroke-linecap: round;
+}
+
+.brand-mark-check {
+    stroke: var(--text);
+    stroke-width: 2.9;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    @keyframes webSplashGlowIn {
+        from {
+            opacity: 0;
+            transform: scale(0.7);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1);
+        }
+    }
+
+    @keyframes webSplashEmblemIn {
+        from {
+            opacity: 0;
+            transform: scale(0.84) translateY(8px);
+        }
+        to {
+            opacity: 1;
+            transform: scale(1) translateY(0);
+        }
+    }
+
+    @keyframes webStrokeDraw {
+        from {
+            stroke-dashoffset: 100;
+        }
+        to {
+            stroke-dashoffset: 0;
+        }
+    }
+
+    @keyframes webSplashWordmarkIn {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes webSplashOut {
+        from {
+            opacity: 1;
+            transform: scale(1);
+        }
+        to {
+            opacity: 0;
+            transform: scale(1.03);
+        }
+    }
+
+    @keyframes webTopbarReveal {
+        from {
+            opacity: 0;
+            transform: translateY(-6px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes webSectionReveal {
+        from {
+            opacity: 0;
+            transform: translateY(10px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+
+    @keyframes webBadgePop {
+        0% {
+            transform: scale(0.82);
+        }
+        65% {
+            transform: scale(1.06);
+        }
+        100% {
+            transform: scale(1);
+        }
+    }
+
+    :root[data-app-mode="web"][data-web-opening="active"] .web-opening-splash,
+    :root[data-app-mode="web"][data-web-opening="exiting"] .web-opening-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background-color: var(--bg);
+        overflow: hidden;
+    }
+
+    :root[data-app-mode="web"][data-web-opening="active"] .app-shell {
+        opacity: 0;
+        transform: translateY(10px) scale(0.992);
+    }
+
+    :root[data-app-mode="web"][data-web-opening="exiting"] .app-shell {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+        transition:
+            opacity 380ms cubic-bezier(0.22, 1, 0.36, 1),
+            transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    :root[data-app-mode="web"][data-web-opening="exiting"] .topbar {
+        animation: webTopbarReveal 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    :root[data-app-mode="web"][data-web-opening="exiting"] .quick-links-bar {
+        animation: webSectionReveal 440ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+    }
+
+    :root[data-app-mode="web"][data-web-opening="exiting"] .workspace {
+        animation: webSectionReveal 460ms cubic-bezier(0.22, 1, 0.36, 1) 110ms both;
+    }
+
+    :root[data-app-mode="web"][data-web-opening="exiting"] .web-opening-splash {
+        pointer-events: none;
+        animation: webSplashOut 360ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+    }
+
+    :root[data-app-mode="web"][data-web-opening="exiting"] .web-brand-badge,
+    :root[data-app-mode="web"][data-web-opening="exiting"] .mobile-brand-badge {
+        animation: webBadgePop 420ms cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
+    }
+
+    .web-splash-glow {
+        position: absolute;
+        width: 340px;
+        height: 340px;
+        border-radius: 50%;
+        background: radial-gradient(circle, color-mix(in srgb, var(--accent) 24%, transparent) 0%, transparent 70%);
+        filter: blur(18px);
+        pointer-events: none;
+        animation: webSplashGlowIn 720ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .web-splash-lockup {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 16px;
+        text-align: center;
+    }
+
+    .web-splash-emblem {
+        animation: webSplashEmblemIn 460ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+
+    .web-splash-svg {
+        display: block;
+        filter: drop-shadow(0 12px 28px color-mix(in srgb, var(--accent) 22%, rgba(0, 0, 0, 0.35)));
+    }
+
+    .web-splash-tile {
+        fill: var(--surface);
+        stroke: color-mix(in srgb, var(--accent) 30%, var(--border-strong));
+        stroke-width: 1;
+    }
+
+    .web-splash-arc {
+        stroke: var(--accent);
+        stroke-width: 2.6;
+        stroke-linecap: round;
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100;
+        animation: webStrokeDraw 480ms cubic-bezier(0.22, 1, 0.36, 1) 90ms forwards;
+    }
+
+    .web-splash-check {
+        stroke: var(--text);
+        stroke-width: 2.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+        stroke-dasharray: 100;
+        stroke-dashoffset: 100;
+        animation: webStrokeDraw 360ms cubic-bezier(0.22, 1, 0.36, 1) 260ms forwards;
+    }
+
+    .web-splash-wordmark {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 4px;
+        animation: webSplashWordmarkIn 440ms cubic-bezier(0.22, 1, 0.36, 1) 210ms both;
+    }
+
+    .web-splash-title {
+        font-family: var(--font-display);
+        font-size: 24px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text);
+        line-height: 1.15;
+    }
+
+    .web-splash-subtitle {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--text-muted);
+        letter-spacing: 0.01em;
+    }
+}

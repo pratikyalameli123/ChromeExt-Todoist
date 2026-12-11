@@ -1403,7 +1403,65 @@ function bindExternalSync() {
 
 /* -------------------- Boot Application -------------------- */
 
+function runWebOpeningAnimation() {
+    const root = document.documentElement;
+    const isExt =
+        (typeof location !== "undefined" && /^(chrome|edge|moz|safari-web)-extension:$/.test(location.protocol)) ||
+        ExtensionBridge.isExtensionContext();
+    if (isExt) {
+        root.setAttribute("data-app-mode", "extension");
+        root.removeAttribute("data-web-opening");
+        return;
+    }
+
+    const splash = document.getElementById("web-opening-splash");
+    if (!splash || root.getAttribute("data-web-opening") !== "active") {
+        root.setAttribute("data-web-opening", "done");
+        return;
+    }
+
+    let finished = false;
+    let exitStarted = false;
+    let holdTimer = null;
+    let cleanupTimer = null;
+
+    const finalize = () => {
+        if (finished) return;
+        finished = true;
+        if (holdTimer) clearTimeout(holdTimer);
+        if (cleanupTimer) clearTimeout(cleanupTimer);
+        window.removeEventListener("keydown", skipHandler);
+        splash.removeEventListener("pointerdown", skipHandler);
+        root.setAttribute("data-web-opening", "done");
+    };
+
+    const startExit = () => {
+        if (exitStarted || finished) return;
+        exitStarted = true;
+        if (holdTimer) clearTimeout(holdTimer);
+        root.setAttribute("data-web-opening", "exiting");
+
+        const anims = typeof splash.getAnimations === "function"
+            ? splash.getAnimations({ subtree: false })
+            : [];
+        if (anims.length > 0) {
+            Promise.race([
+                Promise.allSettled(anims.map((a) => a.finished)),
+                new Promise((resolve) => setTimeout(resolve, 480))
+            ]).then(finalize);
+        } else {
+            cleanupTimer = setTimeout(finalize, 420);
+        }
+    };
+
+    const skipHandler = () => startExit();
+    window.addEventListener("keydown", skipHandler, { once: true });
+    splash.addEventListener("pointerdown", skipHandler, { once: true });
+    holdTimer = setTimeout(startExit, 780);
+}
+
 async function init() {
+    runWebOpeningAnimation();
     initTheme();
     const loadedDataset = await Storage.load();
     state.data = loadedDataset;
